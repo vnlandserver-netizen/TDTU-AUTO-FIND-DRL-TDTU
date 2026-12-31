@@ -8,6 +8,7 @@ const vm = require('node:vm');
 
 const listeners = {};
 const cacheItems = new Map();
+const deletedCaches = [];
 let fetchImpl = async () => new Response('network ok', { status: 200 });
 const cache = {
   async addAll(urls) { urls.forEach(url => cacheItems.set(url, new Response(`cached:${url}`, { status: 200 }))); },
@@ -21,8 +22,8 @@ const context = {
   fetch: (...args) => fetchImpl(...args),
   caches: {
     async open() { return cache; },
-    async keys() { return ['tdtu-hub-static-v4', 'tdtu-hub-static-v5']; },
-    async delete(key) { return key === 'tdtu-hub-static-v4'; },
+    async keys() { return ['tdtu-hub-static-v16', 'tdtu-hub-static-v17', 'unrelated-app-cache']; },
+    async delete(key) { deletedCaches.push(key); return key.startsWith('tdtu-hub-static-'); },
     async match(request) { return cache.match(request); }
   },
   self: {
@@ -42,6 +43,14 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), co
   listeners.install({ waitUntil(promise) { installPromise = promise; } });
   await installPromise;
   assert.ok(cacheItems.has('/index.html'));
+
+  // Activation may clean old TDTU HUB caches, but must not delete another
+  // application cache sharing the same origin.
+  let activatePromise;
+  listeners.activate({ waitUntil(promise) { activatePromise = promise; } });
+  await activatePromise;
+  assert.deepEqual(deletedCaches.sort(), ['tdtu-hub-static-v16', 'tdtu-hub-static-v17']);
+  assert.ok(!deletedCaches.includes('unrelated-app-cache'));
 
   // API routes must bypass service-worker caching altogether.
   let apiResponded = false;

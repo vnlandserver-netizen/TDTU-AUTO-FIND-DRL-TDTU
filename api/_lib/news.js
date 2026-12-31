@@ -454,7 +454,7 @@ async function fetchText(rawUrl, timeoutMs = 12000, allowedBase = null, options 
         signal: controller.signal,
         redirect: 'manual',
         headers: {
-          'User-Agent': 'TDTU-HUB-NewsCollector/1.6.4 (independent student community project)',
+          'User-Agent': 'TDTU-HUB-NewsCollector/1.6.6 (independent student community project)',
           'Accept': 'text/html,application/xhtml+xml,application/xml,text/xml,application/rss+xml,application/atom+xml;q=0.9,*/*;q=0.7'
         }
       });

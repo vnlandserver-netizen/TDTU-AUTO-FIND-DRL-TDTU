@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'tdtu-hub-static-v16';
+const CACHE_NAME = 'tdtu-hub-static-v18';
 const CORE_ASSETS = [
   '/', '/index.html', '/styles.css', '/data.js', '/app.js',
   '/manifest.webmanifest', '/assets/favicon.svg',
@@ -21,7 +21,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('tdtu-hub-static-') && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

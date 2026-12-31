@@ -57,7 +57,7 @@ async function fetchMetaPage(source, token, version) {
   try {
     const response = await fetch(endpoint, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'TDTU-HUB-SocialCollector/1.6.4' }
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'TDTU-HUB-SocialCollector/1.6.6' }
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || body.error) {
