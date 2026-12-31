@@ -16,7 +16,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Validate deployment settings
         shell: bash
@@ -43,8 +43,8 @@ jobs:
           set -euo pipefail
           base_url="${TDTU_HUB_URL%/}"
           curl --fail-with-body --silent --show-error \
-            --max-time 75 \
-            --retry 2 --retry-delay 5 --retry-all-errors \
+            --max-time 65 \
+            --retry 1 --retry-delay 5 --retry-all-errors \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Accept: application/json" \
             "${base_url}/api/cron/collect"
@@ -59,9 +59,25 @@ jobs:
           set -euo pipefail
           base_url="${TDTU_HUB_URL%/}"
           curl --fail-with-body --silent --show-error \
-            --max-time 75 \
-            --retry 2 --retry-delay 5 --retry-all-errors \
+            --max-time 65 \
+            --retry 1 --retry-delay 5 --retry-all-errors \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Accept: application/json" \
             "${base_url}/api/cron/social-collect"
+          printf '\n'
+
+      - name: Analyze new Facebook activity candidates
+        shell: bash
+        env:
+          TDTU_HUB_URL: ${{ secrets.TDTU_HUB_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          base_url="${TDTU_HUB_URL%/}"
+          curl --fail-with-body --silent --show-error \
+            --max-time 65 \
+            --retry 1 --retry-delay 5 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" \
+            "${base_url}/api/cron/analyze-activities"
           printf '\n'

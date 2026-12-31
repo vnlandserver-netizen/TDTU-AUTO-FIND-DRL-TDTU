@@ -42,6 +42,13 @@ assert.ok(schema.includes('lock_expires_at timestamptz'), 'Crawler state schema 
 assert.ok(schema.includes('field_provenance jsonb'), 'News table must store field provenance.');
 assert.ok(schema.includes('content_hash text') && schema.includes('md5(jsonb_build_object('), 'Merged news must carry a content fingerprint derived from persisted values.');
 assert.ok(schema.includes('source_failure_count integer not null default 0'), 'Run history must store source-level failures.');
+assert.match(schema, /provider in \('gemini', 'groq', 'rules'\)/, 'Fresh-install schema must allow Groq analysis records.');
+const groqMigration = read('supabase/migrations/20261231_groq_ai_provider.sql');
+assert.match(groqMigration, /drop constraint if exists tdtu_activity_intelligence_provider_check/i);
+assert.match(groqMigration, /provider in \('gemini', 'groq', 'rules'\)/, 'Existing installations must be migrated to accept Groq provider records.');
+const reanalysisMigration = read('supabase/migrations/20261231_activity_reanalysis.sql');
+assert.match(reanalysisMigration, /tdtu_invalidate_activity_intelligence_on_news_update/i, 'Edited Facebook posts must invalidate stale AI review.');
+assert.match(schema, /tdtu_news_invalidate_activity_intelligence/i, 'Fresh installs must include the AI review invalidation trigger.');
 assert.match(cron, /commitCrawlBatch\(batch, lockToken\)/, 'Cron must use the atomic SQL batch instead of separate writes.');
 assert.match(cron, /acquireCrawlerLock\(lockToken/, 'Cron must acquire the distributed lock before crawling.');
 assert.match(cron, /releaseCrawlerLock\(lockToken\)/, 'Cron must release the lock in finally.');

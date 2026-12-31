@@ -80,31 +80,50 @@ function setEnv(name, value) {
     delete process.env.TDTU_NEWS_BASE_URL;
     process.env.SUPABASE_URL = 'https://project.supabase.co';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'server-only-test-key';
-    let requestedUrl;
+    const requestedUrls = [];
     global.fetch = async (url, options) => {
-      requestedUrl = new URL(String(url));
+      const target = new URL(String(url));
+      requestedUrls.push(target);
       assert.equal(options.headers.apikey, 'server-only-test-key');
       assert.equal(options.headers.Authorization, 'Bearer server-only-test-key');
+      if (target.searchParams.get('source_kind') === 'neq.facebook_page') {
+        return new Response(JSON.stringify([
+          { id: '1', title: 'Tin kiểm thử TDTU', url: 'https://tdtu.edu.vn/tin-tuc/test', date: null, published_at: '2026-12-30T08:00:00Z', image_url: 'http://tdtu.edu.vn/image.jpg' },
+          { id: '2', title: 'Tin không thuộc TDTU', url: 'https://outside.example/news/test' },
+          { id: '6', title: 'Nguồn do quản trị viên thêm', url: 'https://tdtu.edu.vn/tin-tuc/manual', source_kind: 'manual', date: '2026-12-29' },
+          { id: '7', title: 'Tin từ cổng thông tin khoa', url: 'https://khoahoc.tdtu.edu.vn/tin-tuc/test', date: '2026-12-28' }
+        ]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      assert.equal(target.searchParams.get('source_kind'), 'eq.facebook_page');
+      assert.equal(target.searchParams.get('category'), 'eq.activity');
+      assert.equal(target.searchParams.get('intelligence.review_status'), 'eq.relevant', 'Approved Facebook posts must be filtered in Supabase before applying the page limit.');
+      assert.match(target.searchParams.get('select'), /tdtu_activity_intelligence!inner/);
       return new Response(JSON.stringify([
-        { id: '1', title: 'Tin kiểm thử TDTU', url: 'https://tdtu.edu.vn/tin-tuc/test', date: null, image_url: 'http://tdtu.edu.vn/image.jpg' },
-        { id: '2', title: 'Tin không thuộc TDTU', url: 'https://outside.example/news/test' },
-        { id: '3', title: 'Hoạt động ĐRL Facebook', url: 'https://www.facebook.com/tdtu.youth/posts/12345', source: 'Facebook · TDTU Youth', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity', date: '2026-12-30' },
-        { id: '4', title: 'Link Facebook giả mạo', url: 'https://outside.example/posts/123', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity' }
-      ]), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+        { id: '3', title: 'Hoạt động ĐRL Facebook', url: 'https://www.facebook.com/tdtu.youth/posts/12345', source: 'Facebook · TDTU Youth', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity', date: '2026-12-30', published_at: '2026-12-31T08:00:00Z', intelligence: [{ classification: 'activity', activity_type: 'volunteer', review_status: 'relevant', confidence: 0.9, event_date: '2027-01-15', suggested_criterion: 'IV' }] },
+        { id: '4', title: 'Hoạt động từ Groq', url: 'https://www.facebook.com/tdtu.youth/posts/12347', source: 'Facebook · TDTU Youth', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity', date: '2026-12-30', published_at: '2026-12-31T07:00:00Z', intelligence: [{ classification: 'activity', activity_type: 'academic', review_status: 'relevant', confidence: 0.8, provider: 'groq' }] },
+        { id: '5', title: 'Link Facebook giả mạo', url: 'https://outside.example/posts/123', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity' }
+      ]), { status: 200, headers: { 'Content-Type': 'application/json' } });
     };
     const successRes = responseRecorder();
     await newsHandler({ method: 'GET', query: { limit: '250' } }, successRes);
     assert.equal(successRes.statusCode, 200);
     assert.equal(successRes.body.configured, true);
-    assert.equal(successRes.body.posts.length, 2, 'The public API should expose TDTU website records and validated Facebook activity records only.');
-    assert.equal(successRes.body.posts[1].source_kind, 'facebook_page');
-    assert.equal(successRes.body.posts[1].source_url, 'https://www.facebook.com/tdtu.youth', 'Facebook activity should retain its validated source Page URL.');
-    assert.equal(successRes.body.posts[0].date, null, 'The public API must preserve unknown publication dates.');
-    assert.equal(successRes.body.posts[0].image_url, null, 'The public API must reject insecure HTTP image URLs.');
-    assert.equal(requestedUrl.searchParams.get('limit'), '100', 'API must cap the requested page size.');
+    assert.equal(successRes.body.posts.length, 5, 'The public API should expose TDTU root/subdomain, manual, and validated Facebook records only.')
+    const facebookPost = successRes.body.posts.find(post => post.source_kind === 'facebook_page');
+    const websitePost = successRes.body.posts.find(post => post.id === '1');
+    const manualPost = successRes.body.posts.find(post => post.id === '6');
+    assert.ok(facebookPost, 'An approved Facebook item should be included.');
+    assert.ok(websitePost, 'Official TDTU news should remain visible even when many Facebook candidates are pending.');
+    assert.ok(successRes.body.posts.some(post => post.id === '7'), 'Verified TDTU subdomains must be eligible for the public feed.');
+    assert.equal(manualPost?.source_kind, 'manual', 'Manual source provenance must not be relabeled as an automated website crawl.');
+    assert.equal(facebookPost.source_url, 'https://www.facebook.com/tdtu.youth', 'Facebook activity should retain its validated source Page URL.');
+    assert.equal(facebookPost.intelligence.suggested_criterion, 'IV');
+    const groqPost = successRes.body.posts.find(post => post.id === '4');
+    assert.equal(groqPost?.intelligence.provider, 'groq', 'The public API must not relabel Groq analyses as rules.');
+    assert.equal(websitePost.date, null, 'The public API must preserve unknown publication dates.');
+    assert.equal(websitePost.image_url, null, 'The public API must reject insecure HTTP image URLs.');
+    assert.equal(requestedUrls.length, 2, 'Website and approved Facebook records must be fetched independently.');
+    assert.ok(requestedUrls.every(item => item.searchParams.get('limit') === '100'), 'API must cap each database page size.');
 
     // New Supabase secret API keys are not JWTs: use apikey only, never Bearer.
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test_key_value';

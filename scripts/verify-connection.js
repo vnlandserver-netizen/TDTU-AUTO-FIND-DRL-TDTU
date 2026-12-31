@@ -69,7 +69,7 @@ async function rpc(name, payload, timeoutMs = 8000) {
     headers: { ...authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   }, timeoutMs);
-  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Chạy lại schema v1.5.0 và kiểm tra quyền service_role.`);
+  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Kiểm tra schema/migrations v1.6.0-v1.6.3 và quyền service_role.`);
   return body;
 }
 
@@ -78,6 +78,7 @@ async function verifySupabase() {
   required('SUPABASE_SERVICE_ROLE_KEY');
   await verifyTable('tdtu_news', 'id,source_kind');
   await verifyTable('tdtu_social_sources', 'id,platform,source_type,collect_mode,active');
+  await verifyTable('tdtu_activity_intelligence', 'id,news_id,classification,review_status,analyzed_at');
   await verifyTable('tdtu_news_crawler_state', 'id,listing_cursor_url,lock_token,lock_expires_at');
   await verifyTable('tdtu_news_retry_queue', 'url,status,next_attempt_at');
   await verifyTable('tdtu_news_crawl_runs', 'id,status,started_at');
@@ -139,11 +140,17 @@ async function verifyDeployment() {
     const sourcesUrl = new URL('/api/social/sources', base);
     const sources = await requestJson(sourcesUrl, { headers: { 'X-TDTU-ADMIN-TOKEN': adminToken, Accept: 'application/json' } }, 12000);
     if (!sources.response.ok || !sources.body?.ok || !Array.isArray(sources.body.sources)) {
-      throw new Error(`/api/social/sources chưa sẵn sàng (HTTP ${sources.response.status}). Kiểm tra TDTU_HUB_ADMIN_TOKEN và migration v1.5.0.`);
+      throw new Error(`/api/social/sources chưa sẵn sàng (HTTP ${sources.response.status}). Kiểm tra TDTU_HUB_ADMIN_TOKEN và migration v1.5.0/v1.6.0 as applicable.`);
     }
     console.log(`PASS Vercel endpoint: protected /api/social/sources (${sources.body.sources.length} sources)`);
+    const intelligenceUrl = new URL('/api/social/intelligence', base);
+    const intelligence = await requestJson(intelligenceUrl, { headers: { 'X-TDTU-ADMIN-TOKEN': adminToken, Accept: 'application/json' } }, 12000);
+    if (!intelligence.response.ok || !intelligence.body?.ok || !Array.isArray(intelligence.body.analyses)) {
+      throw new Error(`/api/social/intelligence chưa sẵn sàng (HTTP ${intelligence.response.status}). Kiểm tra migration v1.6.0 và các migration nâng cấp.`);
+    }
+    console.log(`PASS Vercel endpoint: protected /api/social/intelligence (${intelligence.body.analyses.length} analyses)`);
   } else {
-    console.log('SKIP social source admin: chưa đặt TDTU_HUB_ADMIN_TOKEN trong .env.');
+    console.log('SKIP social source admin/intelligence: chưa đặt TDTU_HUB_ADMIN_TOKEN trong .env.');
   }
 
   if (process.argv.includes('--collect')) {
@@ -183,6 +190,24 @@ async function verifyDeployment() {
     }));
   } else {
     console.log('SKIP Facebook collection: dùng --collect-social khi bạn chủ động muốn kiểm tra Meta API.');
+  }
+  if (process.argv.includes('--analyze-activities')) {
+    console.log('Đang yêu cầu phân tích hoạt động Facebook theo yêu cầu --analyze-activities…');
+    const analyzeUrl = new URL('/api/cron/analyze-activities', base);
+    const analysis = await requestJson(analyzeUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' }
+    }, 75000);
+    if (![200, 202].includes(analysis.response.status) || !analysis.body?.ok) {
+      throw new Error(`Phân tích hoạt động thất bại (HTTP ${analysis.response.status}). Kiểm tra migration, Groq/Gemini config và Vercel Function Logs.`);
+    }
+    console.log('Kết quả Activity Intelligence:', JSON.stringify({
+      provider: analysis.body.provider, candidatesRead: analysis.body.candidatesRead,
+      analyzed: analysis.body.analyzed, modelFailures: analysis.body.modelFailures,
+      durationMs: analysis.body.durationMs
+    }));
+  } else {
+    console.log('SKIP activity analysis: dùng --analyze-activities khi bạn chủ động muốn chạy phân tích.');
   }
 }
 

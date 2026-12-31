@@ -18,7 +18,7 @@ const dynamicIds = new Set([
   'dialogSubmit', 'dialogDanger', 'dialogCancel', 'detailSaveEvent',
   'importFileInput', 'settingsClear', 'settingsExport', 'settingsFeedback',
   'settingsImport', 'settingsTrash', 'settingsSocialSources', 'socialLoadSources',
-  'socialSourcesList', 'socialBulkImport', 'field-socialBulkInput', 'field-socialBulkMode', 'field-socialSourceType', 'field-socialCollectMode', 'field-socialExternalId',
+  'socialSourcesList', 'socialBulkImport', 'settingsActivityIntel', 'activityIntelRefresh', 'activityIntelAnalyze', 'activityIntelList', 'field-socialBulkInput', 'field-socialBulkMode', 'field-socialSourceType', 'field-socialCollectMode', 'field-socialExternalId',
   'field-socialSourceName', 'field-socialSourceUrl'
 ]);
 
@@ -45,7 +45,7 @@ for (const icon of manifest.icons || []) assertFile(icon.src.replace(/^\//, ''))
 for (const asset of ['/assets/favicon.svg', '/assets/icon-192.png', '/assets/icon-512.png']) assertFile(asset.slice(1));
 
 assert.equal(data.match(/version:\s*'([^']+)'/)?.[1], `v${packageJson.version}`, 'Frontend and package versions must match.');
-assert.equal(packageJson.version, '1.5.0');
+assert.equal(packageJson.version, '1.6.3');
 assert.ok(fs.existsSync(path.join(root, 'scripts/preflight.js')), 'Local preflight script must be included.');
 assert.ok(fs.existsSync(path.join(root, 'scripts/verify-connection.js')), 'Remote connection verifier must be included.');
 assert.ok(fs.existsSync(path.join(root, 'CONNECTION_HANDOFF.md')), 'A step-by-step connection handoff must be included.');
@@ -55,13 +55,27 @@ assert.equal(sources.discovery.maxCandidateUrls, 2000);
 assert.equal(sources.discovery.frontPagePriorityCount, 5);
 assert.ok(vercel.crons?.some(job => job.path === '/api/cron/collect'), 'News cron route must be scheduled.');
 assert.ok(vercel.crons?.some(job => job.path === '/api/cron/social-collect'), 'Social cron route must be scheduled.');
+assert.ok(vercel.crons?.some(job => job.path === '/api/cron/analyze-activities'), 'Activity intelligence cron route must be scheduled.');
 assertFile('api/social/sources.js');
 assertFile('api/cron/social-collect.js');
 assertFile('api/_lib/social.js');
+assertFile('api/_lib/activity-intelligence.js');
+assertFile('api/_lib/activity-analysis-service.js');
+assertFile('api/social/intelligence.js');
+assertFile('api/cron/analyze-activities.js');
+assertFile('supabase/migrations/20261231_activity_intelligence.sql');
+assertFile('supabase/migrations/20261231_groq_ai_provider.sql');
+assertFile('supabase/migrations/20261231_activity_reanalysis.sql');
+assertFile('.github/workflows/ci.yml');
 const workflow = read('.github/workflows/news-collector.yml');
+const ciWorkflow = read('.github/workflows/ci.yml');
+assert.match(ciWorkflow, /pull_request:/, 'Pull requests must run the CI test suite.');
+assert.match(ciWorkflow, /npm test/, 'CI must run the test suite on pushes and pull requests.');
+assert.match(ciWorkflow, /npm run preflight/, 'CI must run the deployment preflight.');
 assert.match(workflow, /cron:\s*'15,45 \* \* \* \*'/, 'Optional GitHub Actions scheduler must support a 30-minute collection cadence.');
 assert.match(workflow, /secrets\.CRON_SECRET/, 'GitHub Actions must send the Cron secret only through repository secrets.');
 assert.match(workflow, /secrets\.TDTU_HUB_URL/, 'GitHub Actions must use a configured deployment URL.');
+assert.match(workflow, /api\/cron\/analyze-activities/, 'GitHub Actions must trigger activity intelligence after social collection.');
 const allHeaders = (vercel.headers || []).flatMap(item => item.headers || []);
 for (const name of ['Content-Security-Policy', 'Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'X-Frame-Options']) {
   assert.ok(allHeaders.some(header => header.key.toLowerCase() === name.toLowerCase()), `Missing security header ${name}.`);
@@ -93,14 +107,22 @@ assert.match(csp, /https:\/\/fonts\.gstatic\.com/, 'CSP must permit the font-fil
 assert.match(read('app.js'), /map\(post => sanitizeRemotePost\(post\)\)/, 'Remote published dates must be derived in the Vietnam timezone, not sliced as UTC text.');
 assert.doesNotMatch(read('app.js'), /fetch\(['"]\/api\/news\?limit=80['"], \{ cache: 'no-store'/, 'Do not bypass the CDN cache for the public news endpoint.');
 assert.match(read('sw.js'), /url\.pathname\.startsWith\('\/api\/'\)/, 'Service worker must bypass API routes.');
-assert.match(read('sw.js'), /tdtu-hub-static-v11/, 'Service worker cache must be versioned when its strategy changes.');
+assert.match(read('sw.js'), /tdtu-hub-static-v15/, 'Service worker cache must be versioned when its strategy changes.');
 assert.match(app, /socialBulkImport/, 'Social source management must expose bulk onboarding.');
 assert.match(app, /facebook\.com\/search\/groups/, 'Social discovery must link to Facebook Group search.');
+assert.match(app, /openActivityIntelligenceDialog/, 'Settings must expose the activity intelligence review queue.');
+assert.match(read('api/news.js'), /review_status === 'relevant'/, 'Unreviewed Facebook candidates must not be published to the public feed.');
+assert.match(read('api/news.js'), /source_kind.*neq\.facebook_page/, 'Official/website news must be queried separately from Facebook candidates.');
+assert.match(read('api/news.js'), /intelligence\.review_status/, 'Approved Facebook records must be filtered in Supabase before pagination.');
+assert.match(read('supabase/schema.sql'), /create table if not exists public\.tdtu_activity_intelligence/i, 'Structured activity intelligence table must be defined.');
 assert.match(read('api/social/sources.js'), /resolution=ignore-duplicates/, 'Bulk source import must not overwrite an existing source.');
 assertFile('tests/sw-smoke.js');
-assert.doesNotMatch(app + data + index, /SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET/, 'Server secrets must never appear in public frontend files.');
+assert.doesNotMatch(app + data + index, /SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET|GROQ_API_KEY|GEMINI_API_KEY/, 'Server secrets must never appear in public frontend files.');
+assert.match(read('api/_lib/activity-intelligence.js'), /api\.groq\.com\/openai\/v1\/chat\/completions/, 'Groq provider must use the official OpenAI-compatible endpoint.');
+assert.match(read('api/_lib/activity-intelligence.js'), /Authorization: `Bearer \${apiKey}`/, 'Groq API keys must be sent in the Authorization header, not URL.');
+assert.match(read('.env.example'), /^GROQ_API_KEY=$/m, 'Groq key belongs in server-side environment variables.');
 
-for (const file of ['app.js', 'data.js', 'api/news.js', 'api/cron/collect.js', 'api/cron/social-collect.js', 'api/cron/status.js', 'api/social/sources.js', 'api/_lib/news.js', 'api/_lib/social.js', 'sw.js', 'scripts/preflight.js', 'scripts/verify-connection.js']) {
+for (const file of ['app.js', 'data.js', 'api/news.js', 'api/cron/collect.js', 'api/cron/social-collect.js', 'api/cron/status.js', 'api/cron/analyze-activities.js', 'api/social/sources.js', 'api/social/intelligence.js', 'api/_lib/news.js', 'api/_lib/social.js', 'api/_lib/activity-intelligence.js', 'api/_lib/activity-analysis-service.js', 'sw.js', 'scripts/preflight.js', 'scripts/verify-connection.js']) {
   execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
 }
 

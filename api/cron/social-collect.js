@@ -48,7 +48,8 @@ async function fetchMetaPage(source, token, version) {
   const endpoint = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(source.external_id)}/posts`);
   endpoint.searchParams.set('fields', 'id,message,permalink_url,created_time,full_picture');
   endpoint.searchParams.set('limit', '100');
-  endpoint.searchParams.set('access_token', token);
+  // Keep the long-lived Meta token out of the URL so it is not exposed in access logs.
+
   const since = source.last_fetched_at ? Date.parse(source.last_fetched_at) : Date.now() - 14 * 86400000;
   if (Number.isFinite(since)) endpoint.searchParams.set('since', String(Math.floor(Math.max(since - 2 * 86400000, Date.now() - 30 * 86400000) / 1000)));
   const controller = new AbortController();
@@ -56,7 +57,7 @@ async function fetchMetaPage(source, token, version) {
   try {
     const response = await fetch(endpoint, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'TDTU-HUB-SocialCollector/1.5.0' }
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'TDTU-HUB-SocialCollector/1.6.3' }
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || body.error) {
@@ -106,7 +107,7 @@ module.exports = async function handler(req, res) {
     sourceEndpoint.searchParams.set('source_type', 'eq.page');
     sourceEndpoint.searchParams.set('collect_mode', 'eq.meta_graph');
     sourceEndpoint.searchParams.set('order', 'last_fetched_at.asc.nullsfirst');
-    sourceEndpoint.searchParams.set('limit', String(Math.min(5, Math.max(1, Number(process.env.META_SOCIAL_MAX_SOURCES) || 5))));
+    sourceEndpoint.searchParams.set('limit', String(Math.min(8, Math.max(1, Number(process.env.META_SOCIAL_MAX_SOURCES) || 5))));
     const sources = await supabaseRequest(`${sourceEndpoint.pathname.replace('/rest/v1/', '')}${sourceEndpoint.search}`);
     if (!Array.isArray(sources)) throw new Error('Supabase trả về danh sách nguồn Facebook không hợp lệ.');
 

@@ -365,8 +365,27 @@
       date: validISODate(post.date) ? post.date : (publishedAt ? isoDateInVietnam(publishedAt) : ''),
       publishedAt,
       isRemote: true,
-      sourceKind: post.source_kind === 'facebook_page' ? 'facebook_page' : 'tdtu_website',
-      sourceUrl: safeURL(post.source_url)
+      sourceKind: ['facebook_page', 'manual'].includes(post.source_kind) ? post.source_kind : 'tdtu_website',
+      sourceUrl: safeURL(post.source_url),
+      intelligence: (() => {
+        const item = isPlainRecord(post.intelligence) ? post.intelligence : null;
+        if (!item) return null;
+        const date = value => validISODate(value) ? value : null;
+        return {
+          classification: ['activity', 'not_activity', 'uncertain'].includes(item.classification) ? item.classification : 'uncertain',
+          activityType: safeStoredText(item.activity_type || 'other', 40),
+          eventDate: date(item.event_date),
+          registrationDeadline: date(item.registration_deadline),
+          location: safeStoredText(item.location, 180),
+          organizer: safeStoredText(item.organizer, 180),
+          suggestedCriterion: ['I', 'II', 'III', 'IV', 'V'].includes(item.suggested_criterion) ? item.suggested_criterion : '',
+          confidence: Math.min(1, Math.max(0, Number(item.confidence) || 0)),
+          summary: safeStoredText(item.summary, 700),
+          provider: ['gemini', 'groq'].includes(item.provider) ? item.provider : 'rules',
+          reviewStatus: ['pending', 'relevant', 'irrelevant'].includes(item.review_status) ? item.review_status : 'pending',
+          registrationUrl: safeURL(item.registration_url)
+        };
+      })()
     };
   }
 
@@ -432,17 +451,48 @@
     return ({ news: '▤', activity: '✦', notice: '◉' })[type] || '▤';
   }
 
+  function intelligenceBadge(post) {
+    if (post.sourceKind !== 'facebook_page') return '';
+    const intel = post.intelligence;
+    if (!intel) return '<span class="intel-tag waiting">CHỜ PHÂN TÍCH</span>';
+    const prefix = intel.provider === 'gemini' ? 'GEMINI' : intel.provider === 'groq' ? 'GROQ' : 'BỘ LỌC';
+    const label = intel.classification === 'activity' ? `${prefix} · CÓ DẤU HIỆU HOẠT ĐỘNG` : intel.classification === 'not_activity' ? `${prefix} · CÓ THỂ KHÔNG PHẢI HOẠT ĐỘNG` : `${prefix} · CẦN XEM XÉT`;
+    const tone = intel.classification === 'activity' ? 'candidate' : intel.classification === 'not_activity' ? 'not-activity' : 'waiting';
+    return `<span class="intel-tag ${tone}">${label}</span>`;
+  }
+
+  function intelligenceDetails(intel) {
+    if (!intel) return '<div class="settings-notice">Bài đăng đang chờ hệ thống phân tích. Khi hoàn tất, thông tin trích xuất sẽ xuất hiện tại đây.</div>';
+    const kindLabels = { volunteer: 'Tình nguyện', academic: 'Học thuật', competition: 'Cuộc thi', sports: 'Thể thao', culture: 'Văn hóa', blood_donation: 'Hiến máu', club: 'Câu lạc bộ', event: 'Sự kiện', recruitment: 'Tuyển thành viên', other: 'Khác' };
+    const criterion = intel.suggestedCriterion ? `Mục ${intel.suggestedCriterion} (gợi ý)` : 'Chưa xác định';
+    const provider = intel.provider === 'gemini' ? 'Gemini AI' : intel.provider === 'groq' ? 'Groq AI' : 'Bộ quy tắc';
+    const rows = [
+      ['Phân loại', intel.classification === 'activity' ? 'Có dấu hiệu là hoạt động' : intel.classification === 'not_activity' ? 'Có thể không phải hoạt động' : 'Chưa đủ thông tin'],
+      ['Loại hoạt động', kindLabels[intel.activityType] || 'Khác'],
+      ['Ngày diễn ra', intel.eventDate ? formatDate(intel.eventDate) : 'Không tìm thấy'],
+      ['Hạn đăng ký', intel.registrationDeadline ? formatDate(intel.registrationDeadline) : 'Không tìm thấy'],
+      ['Địa điểm', intel.location || 'Không tìm thấy'],
+      ['Đơn vị tổ chức', intel.organizer || 'Không xác định'],
+      ['Tiêu chí ĐRL', criterion],
+      [intel.provider === 'gemini' ? 'Mức tự đánh giá của Gemini' : intel.provider === 'groq' ? 'Mức tự đánh giá của Groq' : 'Mức tín hiệu bộ quy tắc', `${Math.round((intel.confidence || 0) * 100)}%`],
+      ['Bộ phân tích', provider]
+    ];
+    const registration = intel.registrationUrl ? `<p class="intel-registration"><a href="${escapeHTML(intel.registrationUrl)}" target="_blank" rel="noopener noreferrer">Mở đường dẫn đăng ký ↗</a></p>` : '';
+    return `<section class="intel-details"><div class="intel-details-head"><strong>KẾT QUẢ PHÂN TÍCH</strong><span>${escapeHTML(provider)}</span></div><div class="intel-summary">${escapeHTML(intel.summary || 'Chưa có tóm tắt.')}</div><div class="intel-facts">${rows.map(([label, value]) => `<div><small>${escapeHTML(label)}</small><strong>${escapeHTML(value)}</strong></div>`).join('')}</div>${registration}<p class="intel-disclaimer">Đây là gợi ý tự động, không phải xác nhận chính thức về việc được cộng điểm rèn luyện. Hãy kiểm tra bài gốc và quy định của trường.</p></section>`;
+  }
+
   function displayPost(post, compact = false) {
     const safeLink = safeURL(post.url);
     const safeImage = safeURL(post.image_url);
     const date = formatDate(post.date);
-    const sourceBadge = post.isRemote ? (post.sourceKind === 'facebook_page' ? '<span class="auto-source-tag">FACEBOOK</span>' : '<span class="auto-source-tag">TỰ ĐỘNG</span>') : '';
+    const sourceBadge = post.isRemote ? (post.sourceKind === 'facebook_page' ? '<span class="auto-source-tag">FACEBOOK</span>' : post.sourceKind === 'manual' ? '<span class="auto-source-tag">NGUỒN THỦ CÔNG</span>' : '<span class="auto-source-tag">TỰ ĐỘNG</span>') : ''; 
+    const intelBadge = intelligenceBadge(post);
     if (compact) {
-      return `<article class="feed-card"><div class="feed-symbol">${iconForType(post.type)}</div><div class="feed-card-body"><div class="feed-meta"><span class="type-tag ${escapeHTML(post.type)}">${escapeHTML(labelForType(post.type))}</span>${sourceBadge}<span>${escapeHTML(post.source || 'Nguồn do người dùng thêm')}</span><span>· ${escapeHTML(date)}</span></div><h3 class="feed-title">${escapeHTML(post.title)}</h3><p class="feed-excerpt">${escapeHTML(post.description || 'Mở nội dung để xem thông tin chi tiết.')}</p><div class="feed-actions"><button data-action="view-post" data-id="${escapeHTML(post.id)}">Xem chi tiết →</button><button data-action="schedule-post" data-id="${escapeHTML(post.id)}">Lưu lịch +</button>${safeLink ? `<a href="${escapeHTML(safeLink)}" target="_blank" rel="noopener noreferrer">Nguồn ↗</a>` : ''}</div></div></article>`;
+      return `<article class="feed-card"><div class="feed-symbol">${iconForType(post.type)}</div><div class="feed-card-body"><div class="feed-meta"><span class="type-tag ${escapeHTML(post.type)}">${escapeHTML(labelForType(post.type))}</span>${sourceBadge}${intelBadge}<span>${escapeHTML(post.source || 'Nguồn do người dùng thêm')}</span><span>· ${escapeHTML(date)}</span></div><h3 class="feed-title">${escapeHTML(post.title)}</h3><p class="feed-excerpt">${escapeHTML(post.description || 'Mở nội dung để xem thông tin chi tiết.')}</p><div class="feed-actions"><button data-action="view-post" data-id="${escapeHTML(post.id)}">Xem chi tiết →</button><button data-action="schedule-post" data-id="${escapeHTML(post.id)}">Lưu lịch +</button>${safeLink ? `<a href="${escapeHTML(safeLink)}" target="_blank" rel="noopener noreferrer">Nguồn ↗</a>` : ''}</div></div></article>`;
     }
     const image = safeImage ? `<a class="news-card-image-link" href="${escapeHTML(safeLink || safeImage)}" target="_blank" rel="noopener noreferrer"><img class="news-card-image" src="${escapeHTML(safeImage)}" alt="Ảnh minh họa bài viết" loading="lazy" referrerpolicy="no-referrer"></a>` : '';
     const localActions = post.isRemote ? '' : `<button data-action="edit-post" data-id="${escapeHTML(post.id)}">Sửa</button><button data-action="delete-post" data-id="${escapeHTML(post.id)}">Xóa</button>`;
-    return `<article class="news-card">${image}<div class="news-card-head"><span><span class="type-tag ${escapeHTML(post.type)}">${escapeHTML(labelForType(post.type))}</span>${sourceBadge}${post.category ? ` <span class="type-tag">Mục ${escapeHTML(post.category)}</span>` : ''}</span><span class="feed-meta">${escapeHTML(date)}</span></div><h3>${escapeHTML(post.title)}</h3><p>${escapeHTML(post.description || 'Chưa có mô tả.')}</p><div class="news-card-foot"><small>${escapeHTML(post.source || 'Nguồn do người dùng thêm')}</small><div class="news-card-actions"><button data-action="view-post" data-id="${escapeHTML(post.id)}">Chi tiết</button><button data-action="schedule-post" data-id="${escapeHTML(post.id)}">Lưu lịch</button>${safeLink ? `<a href="${escapeHTML(safeLink)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a>` : ''}${localActions}</div></div></article>`;
+    return `<article class="news-card">${image}<div class="news-card-head"><span><span class="type-tag ${escapeHTML(post.type)}">${escapeHTML(labelForType(post.type))}</span>${sourceBadge}${intelBadge}${post.category ? ` <span class="type-tag">Mục ${escapeHTML(post.category)}</span>` : ''}</span><span class="feed-meta">${escapeHTML(date)}</span></div><h3>${escapeHTML(post.title)}</h3><p>${escapeHTML(post.description || 'Chưa có mô tả.')}</p><div class="news-card-foot"><small>${escapeHTML(post.source || 'Nguồn do người dùng thêm')}</small><div class="news-card-actions"><button data-action="view-post" data-id="${escapeHTML(post.id)}">Chi tiết</button><button data-action="schedule-post" data-id="${escapeHTML(post.id)}">Lưu lịch</button>${safeLink ? `<a href="${escapeHTML(safeLink)}" target="_blank" rel="noopener noreferrer">Mở nguồn ↗</a>` : ''}${localActions}</div></div></article>`;
   }
 
   function postSortValue(post) {
@@ -601,21 +651,21 @@
   function openPostDetails(post) {
     const safeLink = safeURL(post.url);
     const isFacebookActivity = post.isRemote && post.sourceKind === 'facebook_page';
-    const provenance = post.isRemote ? (isFacebookActivity ? 'Bài đăng được thu thập tự động từ Facebook Page mà quản trị viên đã kết nối. Nội dung chỉ là ứng viên hoạt động; sinh viên cần kiểm tra bài gốc và xác nhận điều kiện ĐRL.' : 'Bài viết được thu thập tự động từ website nguồn. Hãy mở bài viết gốc để xem nội dung đầy đủ và đối chiếu thông tin.') : 'Nội dung do bạn tự thêm và lưu trên thiết bị.';
+    const provenance = post.isRemote ? (isFacebookActivity ? 'Bài đăng được thu thập tự động từ Facebook Page mà quản trị viên đã kết nối. Nội dung chỉ là ứng viên hoạt động; sinh viên cần kiểm tra bài gốc và xác nhận điều kiện ĐRL.' : post.sourceKind === 'manual' ? 'Nguồn này được quản trị viên thêm thủ công vào dữ liệu công khai của TDTU HUB. Hãy mở liên kết gốc để kiểm chứng.' : 'Bài viết được thu thập tự động từ website nguồn. Hãy mở bài viết gốc để xem nội dung đầy đủ và đối chiếu thông tin.') : 'Nội dung do bạn tự thêm và lưu trên thiết bị.';
     const sourceLink = isFacebookActivity ? safeURL(post.sourceUrl) : '';
-    const sourceBadge = post.isRemote ? `<span class="auto-source-tag">${isFacebookActivity ? 'FACEBOOK' : 'TỰ ĐỘNG'}</span>` : '';
-    const content = `<div class="feed-meta"><span class="type-tag ${escapeHTML(post.type)}">${escapeHTML(labelForType(post.type))}</span><span>${escapeHTML(formatDate(post.date))}</span>${sourceBadge}</div><h3 style="font-size:14px;line-height:1.6;margin:10px 0">${escapeHTML(post.title)}</h3><p style="font-size:10px;color:var(--muted);white-space:pre-line;line-height:1.8">${escapeHTML(post.description || 'Chưa có mô tả chi tiết.')}</p><div class="settings-notice">Nguồn: ${escapeHTML(post.source || 'Người dùng tự nhập')}. ${escapeHTML(provenance)}</div>${safeLink ? `<p style="margin:13px 0 0"><a class="external-link" style="border:0;padding:0" href="${escapeHTML(safeLink)}" target="_blank" rel="noopener noreferrer">Mở bài viết gốc ↗</a></p>` : ''}${sourceLink ? `<p style="margin:9px 0 0"><a class="external-link" style="border:0;padding:0" href="${escapeHTML(sourceLink)}" target="_blank" rel="noopener noreferrer">Mở Fanpage nguồn ↗</a></p>` : ''}`;
+    const sourceBadge = post.isRemote ? `<span class="auto-source-tag">${isFacebookActivity ? 'FACEBOOK' : post.sourceKind === 'manual' ? 'NGUỒN THỦ CÔNG' : 'TỰ ĐỘNG'}</span>` : '';
+    const content = `<div class="feed-meta"><span class="type-tag ${escapeHTML(post.type)}">${escapeHTML(labelForType(post.type))}</span><span>${escapeHTML(formatDate(post.date))}</span>${sourceBadge}${intelligenceBadge(post)}</div><h3 style="font-size:14px;line-height:1.6;margin:10px 0">${escapeHTML(post.title)}</h3><p style="font-size:10px;color:var(--muted);white-space:pre-line;line-height:1.8">${escapeHTML(post.description || 'Chưa có mô tả chi tiết.')}</p><div class="settings-notice">Nguồn: ${escapeHTML(post.source || 'Người dùng tự nhập')}. ${escapeHTML(provenance)}</div>${post.sourceKind === 'facebook_page' ? intelligenceDetails(post.intelligence) : ''}${safeLink ? `<p style="margin:13px 0 0"><a class="external-link" style="border:0;padding:0" href="${escapeHTML(safeLink)}" target="_blank" rel="noopener noreferrer">Mở bài viết gốc ↗</a></p>` : ''}${sourceLink ? `<p style="margin:9px 0 0"><a class="external-link" style="border:0;padding:0" href="${escapeHTML(sourceLink)}" target="_blank" rel="noopener noreferrer">Mở Fanpage nguồn ↗</a></p>` : ''}`;
     showDialog('Chi tiết nội dung', labelForType(post.type).toUpperCase(), `${content}<button type="button" class="outline-button full-button" id="detailSaveEvent" style="margin-top:16px">＋ Lưu nội dung này vào lịch</button>`, post.isRemote ? '' : 'Sửa nội dung', post.isRemote ? null : () => openPostDialog(post));
     $('#detailSaveEvent').addEventListener('click', () => schedulePost(post));
   }
 
   function schedulePost(post) {
-    const date = post.date || selectedDate;
+    const date = post.intelligence?.eventDate || post.date || selectedDate;
     openEventDialog(null, date, {
       name: post.title,
       date,
       type: 'mine',
-      category: post.category || (currentCategories()[0]?.id || 'I'),
+      category: post.intelligence?.suggestedCriterion || post.category || (currentCategories()[0]?.id || 'I'),
       plannedPoints: 0,
       place: post.source || '',
       link: post.url || ''
@@ -804,7 +854,7 @@
   }
 
   function openSettingsDialog() {
-    const content = `<div class="settings-group"><h3>DỮ LIỆU CÁ NHÂN</h3><div class="settings-row"><div><strong>Xuất dữ liệu</strong><small>Tạo file JSON gồm học kỳ, điểm, lịch, nội dung và lịch sử xóa.</small></div><button class="outline-button" id="settingsExport">Xuất file</button></div><div class="settings-row"><div><strong>Nhập dữ liệu</strong><small>Khôi phục từ file JSON đã xuất trước đó.</small></div><button class="outline-button" id="settingsImport">Chọn file</button><input id="importFileInput" type="file" accept="application/json,.json" hidden></div><div class="settings-row"><div><strong>Lịch sử đã xóa</strong><small>Khôi phục mục đã xóa trước đây.</small></div><button class="outline-button" id="settingsTrash">Mở lịch sử</button></div></div><div class="settings-group"><h3>NGUỒN SOCIAL & HOẠT ĐỘNG ĐRL</h3><div class="settings-row"><div><strong>Quản lý nguồn Facebook</strong><small>Đăng ký Fanpage và Group. Fanpage có thể tự thu thập qua Meta Graph API khi đã cấp quyền; Group được lưu để theo dõi thủ công.</small></div><button class="outline-button" id="settingsSocialSources">Quản lý nguồn</button></div></div><div class="settings-group"><h3>GÓP Ý & PHẢN HỒI</h3><div class="settings-row"><div><strong>Gửi góp ý cho người phát triển</strong><small>Góp ý sẽ được lưu trong file dữ liệu của bạn; trang này chưa có máy chủ nhận góp ý.</small></div><button class="outline-button" id="settingsFeedback">Viết góp ý</button></div></div><div class="settings-group"><h3>THÔNG TIN ỨNG DỤNG</h3><div class="settings-row"><div><strong>TDTU HUB · Bản cộng đồng</strong><small>Không phải sản phẩm chính thức của TDTU. Tin công khai được tải từ máy chủ; điểm, lịch và dữ liệu cá nhân chỉ lưu trên thiết bị, chưa có đăng nhập hoặc đồng bộ cá nhân.</small></div><span class="reference-chip">${escapeHTML(CONFIG.version || 'v1.5.0')}</span></div><div class="settings-row"><div><strong>Website chính thức</strong><small>Tham khảo thông báo và quy định do trường công bố.</small></div><a class="outline-button" href="https://tdtu.edu.vn/" target="_blank" rel="noopener noreferrer">Mở ↗</a></div></div><div class="settings-notice">Dữ liệu được lưu cục bộ trong trình duyệt và có thể mất khi xóa dữ liệu website, đổi trình duyệt hoặc thiết bị. Hãy xuất file sao lưu định kỳ. Không nhập mật khẩu hoặc thông tin nhạy cảm vào ứng dụng.</div><div class="settings-row" style="margin-top:12px"><div><strong>Xóa toàn bộ dữ liệu trên thiết bị</strong><small>Thao tác này không thể hoàn tác nếu bạn chưa có file sao lưu.</small></div><button class="dialog-danger" id="settingsClear">Xóa dữ liệu</button></div>`;
+    const content = `<div class="settings-group"><h3>DỮ LIỆU CÁ NHÂN</h3><div class="settings-row"><div><strong>Xuất dữ liệu</strong><small>Tạo file JSON gồm học kỳ, điểm, lịch, nội dung và lịch sử xóa.</small></div><button class="outline-button" id="settingsExport">Xuất file</button></div><div class="settings-row"><div><strong>Nhập dữ liệu</strong><small>Khôi phục từ file JSON đã xuất trước đó.</small></div><button class="outline-button" id="settingsImport">Chọn file</button><input id="importFileInput" type="file" accept="application/json,.json" hidden></div><div class="settings-row"><div><strong>Lịch sử đã xóa</strong><small>Khôi phục mục đã xóa trước đây.</small></div><button class="outline-button" id="settingsTrash">Mở lịch sử</button></div></div><div class="settings-group"><h3>NGUỒN SOCIAL & HOẠT ĐỘNG ĐRL</h3><div class="settings-row"><div><strong>Quản lý nguồn Facebook</strong><small>Đăng ký Fanpage và Group. Fanpage có thể tự thu thập qua Meta Graph API khi đã cấp quyền; Group được lưu để theo dõi thủ công.</small></div><button class="outline-button" id="settingsSocialSources">Quản lý nguồn</button></div><div class="settings-row"><div><strong>Phân tích hoạt động bằng AI</strong><small>Phân loại bài đăng, trích xuất ngày, hạn đăng ký, địa điểm và đưa kết quả vào hàng chờ kiểm duyệt.</small></div><button class="outline-button" id="settingsActivityIntel">Mở phân tích</button></div></div><div class="settings-group"><h3>GÓP Ý & PHẢN HỒI</h3><div class="settings-row"><div><strong>Gửi góp ý cho người phát triển</strong><small>Góp ý sẽ được lưu trong file dữ liệu của bạn; trang này chưa có máy chủ nhận góp ý.</small></div><button class="outline-button" id="settingsFeedback">Viết góp ý</button></div></div><div class="settings-group"><h3>THÔNG TIN ỨNG DỤNG</h3><div class="settings-row"><div><strong>TDTU HUB · Bản cộng đồng</strong><small>Không phải sản phẩm chính thức của TDTU. Tin công khai được tải từ máy chủ; điểm, lịch và dữ liệu cá nhân chỉ lưu trên thiết bị, chưa có đăng nhập hoặc đồng bộ cá nhân.</small></div><span class="reference-chip">${escapeHTML(CONFIG.version || 'v1.6.3')}</span></div><div class="settings-row"><div><strong>Website chính thức</strong><small>Tham khảo thông báo và quy định do trường công bố.</small></div><a class="outline-button" href="https://tdtu.edu.vn/" target="_blank" rel="noopener noreferrer">Mở ↗</a></div></div><div class="settings-notice">Dữ liệu được lưu cục bộ trong trình duyệt và có thể mất khi xóa dữ liệu website, đổi trình duyệt hoặc thiết bị. Hãy xuất file sao lưu định kỳ. Không nhập mật khẩu hoặc thông tin nhạy cảm vào ứng dụng.</div><div class="settings-row" style="margin-top:12px"><div><strong>Xóa toàn bộ dữ liệu trên thiết bị</strong><small>Thao tác này không thể hoàn tác nếu bạn chưa có file sao lưu.</small></div><button class="dialog-danger" id="settingsClear">Xóa dữ liệu</button></div>`;
     showDialog('Dữ liệu & cài đặt', 'TÙY CHỌN ỨNG DỤNG', content, 'Đóng', () => dialog.close());
     $('#dialogSubmit').textContent = 'Đóng';
     $('#settingsExport').addEventListener('click', exportData);
@@ -813,6 +863,7 @@
     $('#settingsTrash').addEventListener('click', openTrashDialog);
     $('#settingsFeedback').addEventListener('click', openFeedbackDialog);
     $('#settingsSocialSources').addEventListener('click', openSocialSourcesDialog);
+    $('#settingsActivityIntel').addEventListener('click', openActivityIntelligenceDialog);
     $('#settingsClear').addEventListener('click', () => {
       if (!confirm('Xóa toàn bộ dữ liệu TDTU HUB đang lưu trên thiết bị này?')) return;
       state = newState(); if (!saveState()) return; dialog.close(); applyTheme(); renderAll(); toast('Đã xóa dữ liệu cục bộ.');
@@ -874,6 +925,91 @@
       if (root) root.innerHTML = `<div class="empty-inline">${escapeHTML(error.message)}</div>`;
       throw error;
     }
+  }
+
+  async function requestIntelligenceApi(method, token, payload = null) {
+    const response = await fetch('/api/social/intelligence', {
+      method,
+      headers: {
+        Accept: 'application/json',
+        'X-TDTU-ADMIN-TOKEN': token,
+        ...(payload ? { 'Content-Type': 'application/json' } : {})
+      },
+      ...(payload ? { body: JSON.stringify(payload) } : {})
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || `Máy chủ trả về HTTP ${response.status}.`);
+    return data;
+  }
+
+  function renderActivityIntelligenceList(rows) {
+    const root = $('#activityIntelList');
+    if (!root) return;
+    if (!rows.length) {
+      root.innerHTML = '<div class="empty-inline">Chưa có bài Facebook được phân tích. Hãy chọn “Phân tích bài mới” sau khi đã thu thập Fanpage.</div>';
+      return;
+    }
+    const typeLabels = { volunteer: 'Tình nguyện', academic: 'Học thuật', competition: 'Cuộc thi', sports: 'Thể thao', culture: 'Văn hóa', blood_donation: 'Hiến máu', club: 'CLB', event: 'Sự kiện', recruitment: 'Tuyển thành viên', other: 'Khác' };
+    const statusLabels = { pending: 'Chờ xem xét', relevant: 'Đã kiểm tra · phù hợp', irrelevant: 'Đã kiểm tra · không phù hợp' };
+    root.innerHTML = rows.map(row => {
+      const post = isPlainRecord(row.news) ? row.news : {};
+      const classification = row.classification === 'activity' ? 'Có dấu hiệu hoạt động' : row.classification === 'not_activity' ? 'Có thể không phải hoạt động' : 'Chưa đủ thông tin';
+      const tone = row.classification === 'activity' ? 'candidate' : row.classification === 'not_activity' ? 'not-activity' : 'waiting';
+      const facts = [row.event_date ? `Ngày: ${formatDate(row.event_date)}` : '', row.registration_deadline ? `Hạn ĐK: ${formatDate(row.registration_deadline)}` : '', row.location ? `Địa điểm: ${row.location}` : ''].filter(Boolean).join(' · ');
+      const evidence = Array.isArray(row.evidence) && row.evidence.length ? `<div class="intel-evidence"><small>DẤU HIỆU TRONG BÀI</small>${row.evidence.map(item => `<q>${escapeHTML(String(item).slice(0, 220))}</q>`).join('')}</div>` : '';
+      const actions = row.review_status === 'pending'
+        ? `<button type="button" class="outline-button" data-intel-action="relevant" data-intel-id="${escapeHTML(row.id)}">Đánh dấu phù hợp</button><button type="button" class="outline-button" data-intel-action="irrelevant" data-intel-id="${escapeHTML(row.id)}">Không phù hợp</button>`
+        : `<button type="button" class="outline-button" data-intel-action="pending" data-intel-id="${escapeHTML(row.id)}">Đưa về chờ xem</button>`;
+      return `<article class="intel-queue-item"><div class="intel-queue-top"><span class="intel-tag ${tone}">${classification}</span><span class="intel-queue-status">${escapeHTML(statusLabels[row.review_status] || statusLabels.pending)}</span></div><h4>${escapeHTML(post.title || 'Bài đăng không còn khả dụng')}</h4><p>${escapeHTML(row.summary || '')}</p><div class="intel-queue-facts"><span>${escapeHTML(typeLabels[row.activity_type] || 'Khác')}</span><span>${Math.round((Number(row.confidence) || 0) * 100)}% ${row.provider === 'gemini' || row.provider === 'groq' ? `${row.provider === 'gemini' ? 'Gemini' : 'Groq'} tự đánh giá` : 'tín hiệu quy tắc'}</span><span>${row.provider === 'gemini' ? 'Gemini AI' : row.provider === 'groq' ? 'Groq AI' : 'Quy tắc'}</span>${row.suggested_criterion ? `<span>Gợi ý mục ${escapeHTML(row.suggested_criterion)}</span>` : ''}</div>${facts ? `<small class="intel-queue-facts-line">${escapeHTML(facts)}</small>` : ''}${evidence}<div class="intel-queue-links">${post.url ? `<a href="${escapeHTML(safeURL(post.url))}" target="_blank" rel="noopener noreferrer">Mở bài gốc ↗</a>` : ''}${post.source_url ? `<a href="${escapeHTML(safeURL(post.source_url))}" target="_blank" rel="noopener noreferrer">Mở Fanpage ↗</a>` : ''}</div><div class="social-source-actions">${actions}</div></article>`;
+    }).join('');
+  }
+
+  async function loadActivityIntelligence(token = '') {
+    const chosenToken = token || getFormValue('socialAdminToken') || socialAdminToken;
+    if (!chosenToken || chosenToken.length < 32) throw new Error('Nhập Admin token hợp lệ trước.');
+    socialAdminToken = chosenToken;
+    const root = $('#activityIntelList');
+    if (root) root.innerHTML = '<div class="empty-inline">Đang tải kết quả phân tích…</div>';
+    const data = await requestIntelligenceApi('GET', chosenToken);
+    renderActivityIntelligenceList(Array.isArray(data.analyses) ? data.analyses : []);
+    return data;
+  }
+
+  function openActivityIntelligenceDialog() {
+    if (dialog.open) dialog.close();
+    const content = `<div class="settings-notice">Admin token chỉ lưu trong bộ nhớ tab, không ghi vào localStorage. Gemini/Groq API Key chỉ cấu hình tại Vercel; không nhập hoặc gửi API Key trong trang này. Nếu các provider AI chưa được cấu hình hoặc đều lỗi, hệ thống dùng bộ quy tắc dự phòng.</div><div class="form-grid" style="margin-top:14px">${field('Admin token', 'socialAdminToken', 'password', socialAdminToken, { full: true, required: true, placeholder: 'Nhập TDTU_HUB_ADMIN_TOKEN' })}<div class="form-field"><button type="button" class="outline-button full-button" id="activityIntelRefresh">Tải hàng chờ</button></div><div class="form-field"><button type="button" class="primary-button full-button" id="activityIntelAnalyze">Phân tích bài mới</button></div></div><div class="settings-group" style="margin-top:14px"><h3>HÀNG CHỜ KIỂM TRA HOẠT ĐỘNG</h3><p class="form-hint">AI trích xuất thông tin từ bài đăng Facebook đã thu thập. Quản trị viên cần kiểm tra bài gốc và chọn phù hợp/không phù hợp trước khi xem là nguồn nội dung đã được rà soát.</p><div id="activityIntelList" class="intel-queue-list"><div class="empty-inline">Nhập Admin token rồi tải hàng chờ.</div></div></div><div class="settings-notice">“Phù hợp” chỉ là đánh dấu biên tập của TDTU HUB. Không phải xác nhận của nhà trường, không tự sinh điểm và không đảm bảo hoạt động được công nhận ĐRL.</div>`;
+    showDialog('Phân tích hoạt động bằng AI', 'ACTIVITY INTELLIGENCE', content, '', null);
+    $('#activityIntelRefresh').addEventListener('click', async () => {
+      try { await loadActivityIntelligence(); toast('Đã tải hàng chờ phân tích.'); }
+      catch (error) { toast(error.message, true); }
+    });
+    $('#activityIntelAnalyze').addEventListener('click', async event => {
+      const token = getFormValue('socialAdminToken');
+      if (token.length < 32) return toast('Nhập Admin token hợp lệ trước.', true);
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.textContent = 'Đang phân tích…';
+      socialAdminToken = token;
+      try {
+        const result = await requestIntelligenceApi('POST', token, { action: 'analyze' });
+        await loadActivityIntelligence(token);
+        toast(`Đã phân tích ${result.analyzed || 0} bài mới.`);
+      } catch (error) { toast(error.message, true); }
+      finally { button.disabled = false; button.textContent = 'Phân tích bài mới'; }
+    });
+    $('#activityIntelList').addEventListener('click', async event => {
+      const button = event.target.closest('[data-intel-action]');
+      if (!button) return;
+      const token = getFormValue('socialAdminToken') || socialAdminToken;
+      if (!token) return toast('Thiếu Admin token.', true);
+      button.disabled = true;
+      try {
+        await requestIntelligenceApi('PATCH', token, { id: button.dataset.intelId, review_status: button.dataset.intelAction });
+        await loadActivityIntelligence(token);
+        toast('Đã cập nhật trạng thái xem xét.');
+      } catch (error) { toast(error.message, true); }
+      finally { button.disabled = false; }
+    });
   }
 
   function openSocialSourcesDialog() {

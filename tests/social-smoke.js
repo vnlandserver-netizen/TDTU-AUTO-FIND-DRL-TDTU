@@ -142,7 +142,8 @@ function recorder() {
       const target = new URL(String(url));
       fetchCalls.push({ target, options });
       if (target.hostname === 'graph.facebook.com') {
-        assert.equal(target.searchParams.get('access_token'), 'meta-test-access-token');
+        assert.equal(target.searchParams.has('access_token'), false, 'Meta access token must never be placed in the URL.');
+        assert.equal(options.headers.Authorization, 'Bearer meta-test-access-token');
         return new Response(JSON.stringify({ data: [
           { id: 'p1', message: activityMessage, permalink_url: 'https://www.facebook.com/tdtu.youth/posts/12345', created_time: '2026-12-31T02:00:00+0000' },
           { id: 'p2', message: 'Thông tin không liên quan.', permalink_url: 'https://www.facebook.com/tdtu.youth/posts/12346', created_time: '2026-12-31T02:01:00+0000' }
