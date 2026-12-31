@@ -75,7 +75,7 @@ module.exports = async function handler(req, res) {
         signal: controller.signal,
         headers: {
           apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
+          ...(String(serviceKey).startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${serviceKey}` }),
           Accept: 'application/json'
         }
       });

@@ -102,6 +102,18 @@ function setEnv(name, value) {
     assert.equal(successRes.body.posts[0].image_url, null, 'The public API must reject insecure HTTP image URLs.');
     assert.equal(requestedUrl.searchParams.get('limit'), '100', 'API must cap the requested page size.');
 
+    // New Supabase secret API keys are not JWTs: use apikey only, never Bearer.
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test_key_value';
+    global.fetch = async (url, options) => {
+      assert.equal(options.headers.apikey, 'sb_secret_test_key_value');
+      assert.equal(options.headers.Authorization, undefined, 'New sb_secret_* keys must not be sent as Bearer JWTs.');
+      return new Response(JSON.stringify([{ id: '1', title: 'Tin kiểm thử TDTU', url: 'https://tdtu.edu.vn/tin-tuc/test' }]), { status: 200 });
+    };
+    const newKeyRes = responseRecorder();
+    await newsHandler({ method: 'GET', query: { limit: '1' } }, newKeyRes);
+    assert.equal(newKeyRes.statusCode, 200);
+    assert.equal(newKeyRes.body.configured, true);
+
     let stateReadUrl;
     global.fetch = async url => { stateReadUrl = new URL(String(url)); return new Response(JSON.stringify([{ cursor_url: null, sitemap_cursor_url: 'https://tdtu.edu.vn/sitemap-child-2.xml', listing_cursor_url: 'https://tdtu.edu.vn/tin-tuc/page/3', group_cursor_url: 'https://tdtu.edu.vn/sitemap-child-2.xml', article_cursors: { 'https://tdtu.edu.vn/sitemap-child-2.xml': 'https://tdtu.edu.vn/tin-tuc/article-cursor' }, candidate_cursors: { 'https://tdtu.edu.vn/sitemap-child-2.xml': 'https://tdtu.edu.vn/tin-tuc/candidate-cursor' } }]), { status: 200 }); };
     const crawlerState = await getCrawlerState({ SUPABASE_URL: 'https://project.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'server-only-test-key' });
@@ -114,6 +126,13 @@ function setEnv(name, value) {
     assert.equal(crawlerState.groupCursorUrl, 'https://tdtu.edu.vn/sitemap-child-2.xml');
     assert.equal(crawlerState.articleCursors['https://tdtu.edu.vn/sitemap-child-2.xml'], 'https://tdtu.edu.vn/tin-tuc/article-cursor');
     assert.equal(crawlerState.candidateCursors['https://tdtu.edu.vn/sitemap-child-2.xml'], 'https://tdtu.edu.vn/tin-tuc/candidate-cursor');
+
+    global.fetch = async (url, options) => {
+      assert.equal(options.headers.apikey, 'sb_secret_test_key_value');
+      assert.equal(options.headers.Authorization, undefined, 'Crawler REST calls must not treat new secret keys as JWTs.');
+      return new Response(JSON.stringify([]), { status: 200 });
+    };
+    await getCrawlerState({ SUPABASE_URL: 'https://project.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key_value' });
 
     let savedCrawlerState;
     global.fetch = async (url, options) => {
@@ -167,6 +186,17 @@ function setEnv(name, value) {
     assert.equal(savedPayload[0].published_at, null);
     assert.equal(savedPayload[0].date, null);
     assert.equal(savedPayload[0].source_lastmod, '2026-12-30');
+
+    global.fetch = async (url, options) => {
+      assert.equal(new URL(String(url)).pathname, '/rest/v1/rpc/tdtu_news_upsert');
+      assert.equal(options.headers.apikey, 'sb_secret_test_key_value');
+      assert.equal(options.headers.Authorization, undefined, 'RPC must not send sb_secret_* as Bearer JWT.');
+      return new Response('1', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    const newSecretSave = await saveToSupabase([{ title: 'Tin dùng secret key mới', url: 'https://tdtu.edu.vn/tin-tuc/secret-key-test', date: null, category: 'news' }], {
+      SUPABASE_URL: 'https://project.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key_value'
+    });
+    assert.equal(newSecretSave.insertedOrUpdated, 1);
 
     let hardenedPayload;
     global.fetch = async (url, options) => { assert.equal(new URL(String(url)).pathname, '/rest/v1/rpc/tdtu_news_upsert'); hardenedPayload = JSON.parse(options.body).p_rows; return new Response('1', { status: 200 }); };

@@ -1,4 +1,4 @@
--- TDTU HUB v1.3.2: dữ liệu tin, retry queue, provenance, rotating source cursors và monitoring.
+-- TDTU HUB v1.3.3: dữ liệu tin, retry queue, provenance, rotating source cursors và monitoring.
 -- Chạy toàn bộ script trong Supabase SQL Editor của project bạn sở hữu.
 
 create extension if not exists pgcrypto;

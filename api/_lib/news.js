@@ -454,7 +454,7 @@ async function fetchText(rawUrl, timeoutMs = 12000, allowedBase = null, options 
         signal: controller.signal,
         redirect: 'manual',
         headers: {
-          'User-Agent': 'TDTU-HUB-NewsCollector/1.3.2 (independent student community project)',
+          'User-Agent': 'TDTU-HUB-NewsCollector/1.3.3 (independent student community project)',
           'Accept': 'text/html,application/xhtml+xml,application/xml,text/xml,application/rss+xml,application/atom+xml;q=0.9,*/*;q=0.7'
         }
       });
@@ -1304,6 +1304,14 @@ function supabaseRestEndpoint(env = process.env, path) {
   return new URL(`/rest/v1/${path}`, base.origin);
 }
 
+// New Supabase sb_secret_* values are API keys, not JWTs. Send them only
+// as apikey; legacy service_role JWTs still require the Bearer header.
+function supabaseApiHeaders(key, extra = {}) {
+  const headers = { apikey: key, ...extra };
+  if (!String(key).startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
+  return headers;
+}
+
 async function getCrawlerState(env = process.env) {
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error('Thiếu SUPABASE_SERVICE_ROLE_KEY.');
@@ -1316,7 +1324,7 @@ async function getCrawlerState(env = process.env) {
   try {
     const response = await fetch(endpoint, {
       signal: controller.signal,
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' }
+      headers: supabaseApiHeaders(key, { Accept: 'application/json' })
     });
     if (!response.ok) {
       const body = await response.text();
@@ -1360,12 +1368,10 @@ async function callSupabaseRpc(functionName, payload, env = process.env, timeout
     const response = await fetch(endpoint, {
       method: 'POST',
       signal: controller.signal,
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
+      headers: supabaseApiHeaders(key, {
         'Content-Type': 'application/json',
         Accept: 'application/json'
-      },
+      }),
       body: JSON.stringify(payload)
     });
     if (!response.ok) {
@@ -1440,9 +1446,9 @@ async function getDueRetryItems(limit = 12, env = process.env) {
   try {
     const response = await fetch(endpoint, {
       signal: controller.signal,
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' }
+      headers: supabaseApiHeaders(key, { Accept: 'application/json' })
     });
-    if (!response.ok) throw new Error(`Không đọc được retry queue (HTTP ${response.status}). Hãy chạy schema v1.3.2.`);
+    if (!response.ok) throw new Error(`Không đọc được retry queue (HTTP ${response.status}). Hãy chạy schema v1.3.3.`);
     const rows = await response.json();
     if (!Array.isArray(rows)) throw new Error('Retry queue trả dữ liệu không hợp lệ.');
     return rows.filter(row => isOfficialTdtuUrl(row.url) && isOfficialTdtuUrl(row.source_group))
@@ -1499,7 +1505,7 @@ async function recordCrawlerRun(run, env = process.env) {
   try {
     const response = await fetch(endpoint, {
       method: 'POST', signal: controller.signal,
-      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      headers: supabaseApiHeaders(key, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
       body: JSON.stringify(row)
     });
     if (!response.ok) throw new Error(`Không ghi được lịch sử crawler (HTTP ${response.status}).`);
@@ -1516,7 +1522,7 @@ async function getCrawlerMonitoring(limit = 20, env = process.env) {
   endpoint.searchParams.set('limit', String(Math.max(1, Math.min(50, Number(limit) || 20))));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
-  const headers = { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' };
+  const headers = supabaseApiHeaders(key, { Accept: 'application/json' });
   const countStatus = async status => {
     const countUrl = supabaseRestEndpoint(env, 'tdtu_news_retry_queue');
     countUrl.searchParams.set('select', 'url');

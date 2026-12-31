@@ -71,3 +71,12 @@
 ## v1.0.0 – TDTU HUB Initial Build
 - Xây dựng giao diện TDTU HUB, tổng quan, tin tức, điểm rèn luyện tham khảo, lịch cá nhân, tìm kiếm, lưu trữ cục bộ, sao lưu và PWA.
 - Không có trang Hồ sơ; không tái sử dụng backend hoặc dữ liệu tài khoản của HUB gốc.
+
+
+## v1.3.3 – Supabase New Secret API Key Compatibility
+
+- Hỗ trợ khóa Supabase mới có tiền tố `sb_secret_`: gửi trong header `apikey`, không gửi dưới dạng `Authorization: Bearer` vì đây không phải JWT.
+- Giữ tương thích với legacy `service_role` JWT: tiếp tục gửi cả `apikey` và `Authorization: Bearer`.
+- Áp dụng nhất quán cho API tin tức, crawler REST/RPC và script `verify:connection`.
+- Bổ sung regression tests cho cả định dạng key mới và legacy.
+- Cập nhật hướng dẫn kết nối: ưu tiên Secret key mới; không sử dụng Publishable key cho backend.

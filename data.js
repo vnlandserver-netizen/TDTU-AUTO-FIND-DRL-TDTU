@@ -5,7 +5,7 @@
  * rằng đây là biểu mẫu/mức điểm chính thức đang áp dụng tại TDTU.
  */
 window.TDTU_HUB_CONFIG = {
-  version: 'v1.3.2',
+  version: 'v1.3.3',
   institutionName: 'Trường Đại học Tôn Đức Thắng',
   officialWebsite: 'https://tdtu.edu.vn/',
   criteria: [

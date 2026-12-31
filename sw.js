@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'tdtu-hub-static-v8';
+const CACHE_NAME = 'tdtu-hub-static-v9';
 const CORE_ASSETS = [
   '/', '/index.html', '/styles.css', '/data.js', '/app.js',
   '/manifest.webmanifest', '/assets/favicon.svg',

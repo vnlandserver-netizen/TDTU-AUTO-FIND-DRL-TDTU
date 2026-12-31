@@ -127,7 +127,7 @@ const {
     'An exhausted global deadline must stop new source requests immediately.'
   );
 
-  console.log('TDTU HUB v1.3.2 regression tests: PASS (candidate windows, source rotation, fairness, retries, provenance, deadlines).');
+  console.log('TDTU HUB v1.3.3 regression tests: PASS (candidate windows, source rotation, fairness, retries, provenance, deadlines).');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

@@ -43,7 +43,7 @@ for (const icon of manifest.icons || []) assertFile(icon.src.replace(/^\//, ''))
 for (const asset of ['/assets/favicon.svg', '/assets/icon-192.png', '/assets/icon-512.png']) assertFile(asset.slice(1));
 
 assert.equal(data.match(/version:\s*'([^']+)'/)?.[1], `v${packageJson.version}`, 'Frontend and package versions must match.');
-assert.equal(packageJson.version, '1.3.2');
+assert.equal(packageJson.version, '1.3.3');
 assert.ok(fs.existsSync(path.join(root, 'scripts/preflight.js')), 'Local preflight script must be included.');
 assert.ok(fs.existsSync(path.join(root, 'scripts/verify-connection.js')), 'Remote connection verifier must be included.');
 assert.ok(fs.existsSync(path.join(root, 'CONNECTION_HANDOFF.md')), 'A step-by-step connection handoff must be included.');
@@ -87,7 +87,7 @@ assert.match(csp, /https:\/\/fonts\.gstatic\.com/, 'CSP must permit the font-fil
 assert.match(read('app.js'), /map\(post => sanitizeRemotePost\(post\)\)/, 'Remote published dates must be derived in the Vietnam timezone, not sliced as UTC text.');
 assert.doesNotMatch(read('app.js'), /fetch\(['"]\/api\/news\?limit=80['"], \{ cache: 'no-store'/, 'Do not bypass the CDN cache for the public news endpoint.');
 assert.match(read('sw.js'), /url\.pathname\.startsWith\('\/api\/'\)/, 'Service worker must bypass API routes.');
-assert.match(read('sw.js'), /tdtu-hub-static-v8/, 'Service worker cache must be versioned when its strategy changes.');
+assert.match(read('sw.js'), /tdtu-hub-static-v9/, 'Service worker cache must be versioned when its strategy changes.');
 assertFile('tests/sw-smoke.js');
 assert.doesNotMatch(app + data + index, /SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET/, 'Server secrets must never appear in public frontend files.');
 

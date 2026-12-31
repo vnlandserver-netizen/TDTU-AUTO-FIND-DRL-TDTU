@@ -36,7 +36,7 @@ if (Number(process.versions.node.split('.')[0]) < 20) failures.push('Node.js 20 
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(root, file))) failures.push(`Thiếu tệp: ${file}`);
 }
-if (packageJson.version !== '1.3.2') failures.push('Phiên bản package.json không phải 1.3.2.');
+if (packageJson.version !== '1.3.3') failures.push('Phiên bản package.json không phải 1.3.3.');
 if (!String(manifest.name || '').includes('TDTU HUB') || !Array.isArray(manifest.icons) || !manifest.icons.length) {
   failures.push('PWA manifest không hợp lệ hoặc thiếu icon.');
 } else {

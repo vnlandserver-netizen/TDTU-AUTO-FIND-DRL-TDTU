@@ -1,10 +1,10 @@
-# TDTU HUB v1.3.2 – Hướng dẫn kết nối để kích hoạt production
+# TDTU HUB v1.3.3 – Hướng dẫn kết nối để kích hoạt production
 
 Mã nguồn đã được kiểm tra cục bộ. Các bước dưới đây là phần cần thao tác trong tài khoản Supabase, GitHub và Vercel của bạn. Chat không cần và không nên nhận bất kỳ secret nào.
 
 ## A. Kiểm tra mã nguồn trên máy
 
-1. Tải và giải nén `TDTU_HUB_TDTU_v1.3.2.zip`.
+1. Tải và giải nén `TDTU_HUB_TDTU_v1.3.3.zip`.
 2. Mở terminal tại đúng thư mục gốc chứa `index.html`, `package.json`, `api/` và `supabase/`.
 3. Cần Node.js 20 trở lên.
 4. Chạy:
@@ -22,9 +22,9 @@ npm run preflight
 2. Chờ database khởi tạo xong, mở **SQL Editor → New query**.
 3. Mở file `supabase/schema.sql` trong dự án, sao chép toàn bộ nội dung và chạy một lần trong SQL Editor.
 4. Chỉ tiếp tục khi Supabase báo query hoàn tất không có lỗi. Nếu có lỗi, giữ nguyên thông báo lỗi và chưa deploy crawler.
-5. Mở phần API/Project Settings, lấy:
+5. Mở **Project Settings → API Keys**, lấy:
    - Project URL → `SUPABASE_URL`
-   - Secret/service_role key → `SUPABASE_SERVICE_ROLE_KEY`
+   - Secret key mới (`sb_secret_...`) trong mục **Secret keys** → `SUPABASE_SERVICE_ROLE_KEY`
 
 **Bảo mật:** `SUPABASE_SERVICE_ROLE_KEY` là khóa quyền cao. Chỉ lưu ở Vercel Environment Variables và file `.env` cục bộ không đưa lên Git. Không dùng khóa này trong frontend hoặc GitHub Actions. Không gửi khóa vào chat.
 
@@ -43,10 +43,12 @@ npm run preflight
 4. Build Command: để trống. Output Directory: `.`. Install Command có thể để mặc định; dự án dùng Node.js built-in và không yêu cầu thư viện ngoài.
 5. Trong **Project → Settings → Environment Variables**, thêm các biến cho Production:
 
+**Supabase API key mới:** Trong Project Settings → API Keys, dùng giá trị đầy đủ ở mục **Secret keys** (`sb_secret_...`), không dùng Publishable key. Đặt giá trị đó vào biến `SUPABASE_SERVICE_ROLE_KEY` như bảng bên dưới. v1.3.3 nhận diện `sb_secret_` và chỉ gửi qua header `apikey`, không coi nó là JWT Bearer. Không chia sẻ khóa này và không đưa vào frontend/GitHub.
+
 | Tên | Giá trị |
 |---|---|
 | `SUPABASE_URL` | Project URL từ Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret/service_role key từ Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret key mới `sb_secret_...` từ mục Secret keys |
 | `CRON_SECRET` | Chuỗi ngẫu nhiên tối thiểu 32 ký tự |
 | `TDTU_NEWS_BASE_URL` | `https://tdtu.edu.vn/` (có thể bỏ trống để dùng mặc định) |
 | `TDTU_NEWS_EXTRA_SEEDS` | Để trống ở lần đầu; chỉ thêm URL danh mục/sitemap đã xác minh sau |

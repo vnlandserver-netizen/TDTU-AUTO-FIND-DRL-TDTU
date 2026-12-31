@@ -47,7 +47,10 @@ async function requestJson(url, options = {}, timeoutMs = 8000) {
 
 function authHeaders() {
   const key = required('SUPABASE_SERVICE_ROLE_KEY');
-  return { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' };
+  // New sb_secret_* keys are API keys, not JWTs. Do not send them as Bearer.
+  const headers = { apikey: key, Accept: 'application/json' };
+  if (!key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
+  return headers;
 }
 
 async function verifyTable(table, select) {
@@ -66,7 +69,7 @@ async function rpc(name, payload, timeoutMs = 8000) {
     headers: { ...authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   }, timeoutMs);
-  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Chạy lại schema v1.3.2 và kiểm tra quyền service_role.`);
+  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Chạy lại schema v1.3.3 và kiểm tra quyền service_role.`);
   return body;
 }
 

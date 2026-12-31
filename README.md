@@ -1,6 +1,6 @@
 # TDTU HUB – Không gian tiện ích sinh viên
 
-**Phiên bản: v1.3.2 – Deployment Readiness & Regression Hardening.** Đây là dự án cộng đồng độc lập, không phải sản phẩm chính thức hoặc hệ thống được TDTU bảo trợ. Dự án không có trang Hồ sơ và không tái sử dụng tài khoản, API hay dữ liệu riêng của HUB thuộc trường khác.
+**Phiên bản: v1.3.3 – Deployment Readiness & Regression Hardening.** Đây là dự án cộng đồng độc lập, không phải sản phẩm chính thức hoặc hệ thống được TDTU bảo trợ. Dự án không có trang Hồ sơ và không tái sử dụng tài khoản, API hay dữ liệu riêng của HUB thuộc trường khác.
 
 ## Bắt đầu kết nối
 
@@ -18,7 +18,7 @@ TDTU HUB là ứng dụng web tĩnh có API serverless, tập trung vào tiện 
 
 Dữ liệu điểm, học kỳ, lịch cá nhân và góp ý chỉ lưu trong trình duyệt (`localStorage`); hiện chưa có đăng nhập hoặc đồng bộ dữ liệu cá nhân nhiều thiết bị. Backend Supabase chỉ dùng cho tin công khai và vận hành crawler.
 
-## 2. Kiến trúc v1.3.2
+## 2. Kiến trúc v1.3.3
 
 ```text
 Vercel Cron / GitHub Actions
@@ -60,16 +60,16 @@ Không cần thư viện npm bên ngoài. Parser HTML/XML trong phiên bản nà
 1. Tạo một Supabase project thuộc quyền quản lý của bạn.
 2. Mở **SQL Editor → New query**.
 3. Sao lưu database hiện tại nếu đã có dữ liệu.
-4. Chạy toàn bộ `supabase/schema.sql` trong ZIP v1.3.2. Không dùng schema cũ của v1.2.2.
+4. Chạy toàn bộ `supabase/schema.sql` trong ZIP v1.3.3. Không dùng schema cũ của v1.2.2.
 5. Script tạo/cập nhật các bảng và RPC:
    - `tdtu_news`: tin, `field_provenance` và `content_hash`.
    - `tdtu_news_crawler_state`: cursor bài viết, candidate window, sitemap, listing page, group và lease lock.
    - `tdtu_news_retry_queue`: bài lỗi chờ thử lại hoặc đã chuyển dead-letter.
    - `tdtu_news_crawl_runs`: lịch sử lần chạy, bao gồm lỗi nguồn.
    - RPC: `tdtu_news_acquire_lock`, `tdtu_news_release_lock`, `tdtu_news_retry_enqueue`, `tdtu_news_retry_complete`, `tdtu_news_upsert`, `tdtu_news_commit_crawl_batch`.
-6. Trong **Project Settings → API**, lấy Project URL và `service_role` key. Chỉ dùng key này trong biến môi trường server-side.
+6. Trong **Project Settings → API Keys**, lấy Project URL và giá trị đầy đủ ở mục **Secret keys** (`sb_secret_...`). Dùng key này ở server-side; không dùng Publishable key cho backend.
 
-Các bảng bật Row Level Security và không mở policy cho `anon`/`authenticated`. Vercel Functions dùng `SUPABASE_SERVICE_ROLE_KEY` để gọi REST/RPC. `service_role` có quyền cao: không đưa vào HTML, `app.js`, `data.js`, workflow hoặc repository public.
+Các bảng bật Row Level Security và không mở policy cho `anon`/`authenticated`. Vercel Functions dùng giá trị Secret key của Supabase qua biến `SUPABASE_SERVICE_ROLE_KEY` để gọi REST/RPC. Đây là khóa quyền cao: không đưa vào HTML, `app.js`, `data.js`, workflow hoặc repository public.
 
 **Lưu ý migration:** script có `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` và định nghĩa RPC. Tuy vậy, mình chưa chạy script trên Supabase project thật của bạn; cần chạy trong SQL Editor và xác nhận không có lỗi trước khi deploy. Giữ bản sao lưu để có thể khôi phục nếu project đang có schema tùy biến.
 
@@ -77,10 +77,12 @@ Các bảng bật Row Level Security và không mở policy cho `anon`/`authenti
 
 Thiết lập trong **Vercel → Project → Settings → Environment Variables**:
 
+**Supabase API key mới:** Trong Project Settings → API Keys, dùng giá trị đầy đủ ở mục **Secret keys** (`sb_secret_...`), không dùng Publishable key. Đặt giá trị đó vào biến `SUPABASE_SERVICE_ROLE_KEY` như bảng bên dưới. v1.3.3 nhận diện `sb_secret_` và chỉ gửi qua header `apikey`, không coi nó là JWT Bearer. Không chia sẻ khóa này và không đưa vào frontend/GitHub.
+
 | Biến | Bắt buộc | Giá trị |
 |---|---:|---|
 | `SUPABASE_URL` | Có | URL project Supabase, HTTPS |
-| `SUPABASE_SERVICE_ROLE_KEY` | Có | `service_role` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Có | Secret key mới `sb_secret_...` từ mục Secret keys |
 | `CRON_SECRET` | Có | Secret ngẫu nhiên tối thiểu 32 ký tự |
 | `TDTU_NEWS_BASE_URL` | Không | Mặc định `https://tdtu.edu.vn/`; phải là HTTPS trên domain `tdtu.edu.vn` hoặc subdomain |
 | `TDTU_NEWS_EXTRA_SEEDS` | Không | URL trang danh mục/sitemap cùng host với `TDTU_NEWS_BASE_URL`, phân cách bằng dấu phẩy hoặc xuống dòng |
@@ -140,7 +142,7 @@ curl -H "Authorization: Bearer YOUR_CRON_SECRET" \
 
 Không dán URL có secret vào ảnh chụp, chat công khai hoặc issue GitHub. `/api/cron/status` cũng được bảo vệ; API này không trả secret hay khóa Supabase.
 
-## 7. Cơ chế crawler v1.3.2
+## 7. Cơ chế crawler v1.3.3
 
 ### Khám phá nguồn
 
