@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102b55">
+  <meta name="description" content="TDTU HUB – không gian tổng hợp tin tức, hoạt động sinh viên, điểm rèn luyện và lịch hoạt động.">
+  <title>TDTU HUB · Cổng tiện ích sinh viên</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Điều hướng chính">
+      <a class="brand" href="#overview" aria-label="TDTU HUB trang chủ">
+        <span class="brand-mark"><span>T</span><i></i></span>
+        <span class="brand-copy"><strong>TDTU <em>HUB</em></strong><small>STUDENT SPACE</small></span>
+      </a>
+      <div class="sidebar-label">KHÔNG GIAN SINH VIÊN</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">⌂</span><span>Tổng quan</span></button>
+        <button class="nav-item" data-page="news"><span class="nav-icon">▤</span><span>Tin tức & hoạt động</span><span class="nav-count" id="newsNavCount">0</span></button>
+        <button class="nav-item" data-page="points"><span class="nav-icon">◈</span><span>Điểm rèn luyện</span></button>
+        <button class="nav-item" data-page="calendar"><span class="nav-icon">▦</span><span>Lịch hoạt động</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-card"><span class="storage-dot"></span><div><strong>Dữ liệu trên thiết bị</strong><small>Tự lưu trên trình duyệt này</small></div></div>
+        <button class="nav-item" id="openDataBtn"><span class="nav-icon">⚙</span><span>Dữ liệu & cài đặt</span></button>
+        <div class="sidebar-foot">Bản cộng đồng độc lập<br>Không phải cổng thông tin chính thức của TDTU</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark small"><span>T</span><i></i></span><strong>TDTU <em>HUB</em></strong></div>
+        <div class="breadcrumbs"><span>Không gian sinh viên</span><b>/</b><strong id="crumbTitle">Tổng quan</strong></div>
+        <div class="top-actions">
+          <label class="global-search"><span>⌕</span><input id="globalSearch" type="search" placeholder="Tìm tin tức, hoạt động..." autocomplete="off"><kbd>↵</kbd></label>
+          <button class="icon-button" id="themeToggle" aria-label="Chuyển giao diện sáng tối" title="Giao diện sáng/tối">◐</button>
+          <button class="avatar-button" id="openDataBtnTop" aria-label="Dữ liệu và cài đặt">T</button>
+        </div>
+      </header>
+
+      <section class="page active" id="page-overview" aria-labelledby="overviewTitle">
+        <div class="welcome-row">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> TON DUC THANG UNIVERSITY · STUDENT HUB</div>
+            <h1 id="overviewTitle">Chào bạn, <span>đây là không gian của bạn.</span></h1>
+            <p class="lead">Theo dõi thông tin, hoạt động sinh viên và hành trình rèn luyện tại TDTU.</p>
+          </div>
+          <div class="date-pill" id="todayLabel">Hôm nay</div>
+        </div>
+
+        <div class="hero-grid">
+          <article class="score-hero">
+            <div class="score-hero-top"><div><span class="label-on-dark">ĐIỂM RÈN LUYỆN ĐÃ XÁC NHẬN</span><div class="score-number"><strong id="overviewScore">0</strong><span>/100</span></div></div><div class="score-ring" id="overviewRing"><div><strong id="overviewScoreRing">0</strong><small>điểm</small></div></div></div>
+            <div class="score-track"><i id="overviewScoreTrack"></i></div>
+            <div class="score-hero-bottom"><span id="overviewScoreHint">Bắt đầu ghi nhận hoạt động của bạn.</span><button class="text-button on-dark" data-goto="points">Xem chi tiết <span>→</span></button></div>
+            <div class="hero-orb orb-one"></div><div class="hero-orb orb-two"></div>
+          </article>
+          <article class="quick-stat"><div class="stat-icon blue">▤</div><span class="stat-label">Tin & hoạt động đã lưu</span><strong id="overviewNewsCount">0</strong><small>nội dung trong bộ sưu tập</small><button class="stat-link" data-goto="news">Khám phá <span>→</span></button></article>
+          <article class="quick-stat"><div class="stat-icon amber">▦</div><span class="stat-label">Sự kiện sắp tới</span><strong id="overviewEventsCount">0</strong><small>trong lịch của bạn</small><button class="stat-link" data-goto="calendar">Mở lịch <span>→</span></button></article>
+        </div>
+
+        <div class="section-heading"><div><div class="eyebrow">CẬP NHẬT MỚI</div><h2>Nội dung đáng chú ý</h2></div><button class="subtle-button" data-goto="news">Tất cả nội dung <span>→</span></button></div>
+        <div class="overview-content-grid">
+          <div class="content-column"><div class="feed-list compact-feed" id="overviewFeed"></div></div>
+          <aside class="right-column">
+            <div class="panel official-panel"><div class="panel-top"><div class="panel-icon">◎</div><span class="verified-label">NGUỒN THAM KHẢO</span></div><h3>Thông tin từ TDTU</h3><p>Truy cập website của trường để kiểm tra các thông báo và hướng dẫn mới nhất.</p><a class="external-link" href="https://tdtu.edu.vn/" target="_blank" rel="noopener noreferrer">Website TDTU <span>↗</span></a><div class="official-note">TDTU HUB không đại diện cho Trường Đại học Tôn Đức Thắng.</div></div>
+            <div class="panel upcoming-panel"><div class="panel-title-row"><h3>Lịch gần nhất</h3><button class="mini-link" data-goto="calendar">Mở lịch</button></div><div id="overviewUpcoming" class="upcoming-list"></div></div>
+          </aside>
+        </div>
+        <div class="disclaimer-strip"><span>ⓘ</span><p>Đây là công cụ cá nhân hỗ trợ quản lý hoạt động và minh chứng. Điểm rèn luyện hiển thị chỉ để tham khảo, không thay thế kết quả xét duyệt của đơn vị có thẩm quyền tại TDTU.</p></div>
+      </section>
+
+      <section class="page" id="page-news" aria-labelledby="newsTitle">
+        <div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> CAMPUS FEED</div><h1 id="newsTitle">Tin tức & <span>hoạt động</span></h1><p class="lead">Lưu lại thông tin hữu ích, cơ hội tham gia và thông báo liên quan đến đời sống sinh viên.</p></div><button class="primary-button" id="addPostBtn"><span>＋</span> Thêm nội dung</button></div>
+        <div class="filter-bar" id="newsFilters" role="tablist" aria-label="Lọc nội dung"><button class="filter-chip active" data-filter="all">Tất cả <span id="countAll">0</span></button><button class="filter-chip" data-filter="news">Tin mới</button><button class="filter-chip" data-filter="activity">Hoạt động & ĐRL</button><button class="filter-chip" data-filter="notice">Thông báo</button></div>
+        <div class="news-toolbar"><div class="news-toolbar-info"><span id="newsResultLabel">Đang tải nội dung…</span><span class="news-sync-status" id="newsSyncStatus" role="status" aria-live="polite">Đang kết nối nguồn tin tự động…</span></div><div class="news-tools"><button class="sort-button news-refresh" id="refreshNewsBtn" type="button" title="Tải lại danh sách tin đã được máy chủ thu thập">↻ Làm mới danh sách</button><select id="newsCategoryFilter" aria-label="Lọc theo tiêu chí rèn luyện"><option value="all">Tất cả tiêu chí</option></select><button class="sort-button" id="newsSort">Mới nhất ↓</button></div></div>
+        <div id="newsList" class="feed-grid"></div>
+        <div class="empty-state hidden" id="newsEmpty"><div class="empty-art">▤</div><h3>Chưa có nội dung trong mục này</h3><p>Bạn có thể thêm bài viết hoặc thông báo từ nguồn TDTU để tạo bộ sưu tập riêng.</p><button class="primary-button" id="emptyAddPost">＋ Thêm nội dung đầu tiên</button><a href="https://tdtu.edu.vn/" target="_blank" rel="noopener noreferrer" class="empty-external">Mở website TDTU ↗</a></div>
+      </section>
+
+      <section class="page" id="page-points" aria-labelledby="pointsTitle">
+        <div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL PROGRESS</div><h1 id="pointsTitle">Điểm <span>rèn luyện</span></h1><p class="lead">Ghi nhận hoạt động, minh chứng và theo dõi tiến độ theo từng học kỳ.</p></div><button class="primary-button" id="addPointBtn"><span>＋</span> Thêm hoạt động</button></div>
+        <div class="semester-toolbar"><div class="semester-select-wrap"><span>HỌC KỲ ĐANG XEM</span><select id="semesterSelect" aria-label="Chọn học kỳ"></select></div><div class="semester-actions"><button class="subtle-button" id="renameSemesterBtn">Đổi tên</button><button class="subtle-button" id="addSemesterBtn">＋ Học kỳ</button><button class="subtle-button danger-text" id="deleteSemesterBtn">Xóa</button></div></div>
+        <div class="points-summary-grid"><article class="points-total-card"><span>ĐIỂM ĐÃ GHI NHẬN</span><div><strong id="pointsTotal">0</strong><small>/100</small></div><div class="score-track light-track"><i id="pointsTotalTrack"></i></div><p id="pointsSummaryText">Chưa có hoạt động được ghi nhận.</p></article><article class="points-mini-card"><span>ĐIỂM DỰ KIẾN</span><strong id="pointsPending">0</strong><small>Chưa tính vào tổng điểm đã ghi nhận</small></article><article class="points-mini-card"><span>HOẠT ĐỘNG ĐÃ GHI</span><strong id="pointsEntryCount">0</strong><small>Số bản ghi trong học kỳ</small></article></div>
+        <div class="section-heading compact-heading"><div><div class="eyebrow">PHÂN BỔ THEO NHÓM</div><h2>Tiến độ các tiêu chí</h2></div><span class="reference-chip">Khung tham khảo</span></div>
+        <div class="criteria-grid" id="criteriaGrid"></div>
+        <div class="section-heading entries-heading"><div><div class="eyebrow">ACTIVITY LOG</div><h2>Hoạt động đã ghi nhận</h2></div><div class="entry-filters"><select id="entryFilter" aria-label="Lọc hoạt động"><option value="all">Tất cả trạng thái</option><option value="confirmed">Đã xác nhận</option><option value="pending">Dự kiến</option></select><button class="subtle-button" id="openTrashBtn">Lịch sử đã xóa <span id="trashCount">0</span></button></div></div>
+        <div class="entries-list" id="entriesList"></div>
+        <div class="disclaimer-strip warning-strip"><span>ⓘ</span><p>Các tiêu chí và mức điểm chỉ là khung tham khảo, không phải thang điểm chính thức của TDTU. “Đã ghi nhận” là trạng thái tự khai trên thiết bị, không đồng nghĩa với việc nhà trường đã xác nhận hoặc duyệt điểm. Hãy đối chiếu quy định và biểu mẫu hiện hành trước khi sử dụng hoặc nộp minh chứng.</p></div>
+      </section>
+
+      <section class="page" id="page-calendar" aria-labelledby="calendarTitle">
+        <div class="page-intro"><div><div class="eyebrow"><span class="eyebrow-line"></span> CAMPUS SCHEDULE</div><h1 id="calendarTitle">Lịch <span>hoạt động</span></h1><p class="lead">Sắp xếp thời gian, theo dõi sự kiện và lưu lịch tham gia của bạn.</p></div><button class="primary-button" id="addEventBtn"><span>＋</span> Thêm sự kiện</button></div>
+        <div class="calendar-layout">
+          <div class="calendar-panel panel"><div class="calendar-head"><div><div class="eyebrow">CALENDAR</div><h2 id="calendarMonthTitle">Tháng</h2></div><div class="calendar-arrows"><button id="prevMonth" aria-label="Tháng trước">‹</button><button id="todayMonth" aria-label="Về tháng hiện tại">Hôm nay</button><button id="nextMonth" aria-label="Tháng sau">›</button></div></div><div class="calendar-tabs"><button class="active" data-cal-filter="mine">Của tôi</button><button data-cal-filter="university">Toàn trường</button></div><div class="calendar-weekdays"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div><div class="calendar-grid" id="calendarGrid"></div><div class="calendar-legend"><span><i class="legend-dot mine-dot"></i> Cá nhân</span><span><i class="legend-dot uni-dot"></i> Toàn trường</span><span><i class="legend-dot done-dot"></i> Đã tham gia</span></div></div>
+          <aside class="day-panel panel"><div class="day-panel-head"><div><div class="eyebrow">SELECTED DATE</div><h3 id="selectedDateTitle">Sự kiện trong ngày</h3></div><span class="day-count" id="selectedDayCount">0</span></div><div id="dayEvents" class="day-events"></div><button class="outline-button full-button" id="addEventOnDay">＋ Thêm vào ngày này</button></aside>
+        </div>
+        <div class="disclaimer-strip"><span>ⓘ</span><p>Mục “Toàn trường” là danh sách sự kiện do người dùng tự thêm/lưu trên thiết bị, không phải lịch chính thức hoặc nguồn đồng bộ tự động của TDTU.</p></div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Điều hướng trên điện thoại"><button class="active" data-page="overview"><span>⌂</span><small>Tổng quan</small></button><button data-page="news"><span>▤</span><small>Tin tức</small></button><button data-page="points"><span>◈</span><small>Rèn luyện</small></button><button data-page="calendar"><span>▦</span><small>Lịch</small></button></nav>
+
+  <dialog class="app-dialog" id="appDialog"><form method="dialog" id="dialogForm"><div class="dialog-head"><div><div class="eyebrow" id="dialogEyebrow">TDTU HUB</div><h2 id="dialogTitle">Thêm nội dung</h2></div><button type="button" class="dialog-close" id="dialogClose" aria-label="Đóng">×</button></div><div class="dialog-content" id="dialogContent"></div><div class="dialog-actions" id="dialogActions"></div></form></dialog>
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  <button class="back-top" id="backTop" aria-label="Lên đầu trang">↑</button>
+
+  <script src="/data.js"></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>

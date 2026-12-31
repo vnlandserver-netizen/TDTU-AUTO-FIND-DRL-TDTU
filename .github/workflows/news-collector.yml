@@ -1,0 +1,51 @@
+name: TDTU HUB news collector
+
+on:
+  schedule:
+    # Every 30 minutes (UTC). Offset from Vercel's daily 01:00 UTC fallback.
+    - cron: '15,45 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tdtu-hub-news-collector
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate deployment settings
+        shell: bash
+        env:
+          TDTU_HUB_URL: ${{ secrets.TDTU_HUB_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${TDTU_HUB_URL:-}" || "$TDTU_HUB_URL" != https://* ]]; then
+            echo "TDTU_HUB_URL must be set to the HTTPS Vercel deployment URL."
+            exit 1
+          fi
+          if [[ -z "${CRON_SECRET:-}" || ${#CRON_SECRET} -lt 32 ]]; then
+            echo "CRON_SECRET must be set and contain at least 32 characters."
+            exit 1
+          fi
+
+      - name: Trigger scheduled news collection
+        shell: bash
+        env:
+          TDTU_HUB_URL: ${{ secrets.TDTU_HUB_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          base_url="${TDTU_HUB_URL%/}"
+          curl --fail-with-body --silent --show-error \
+            --max-time 75 \
+            --retry 2 --retry-delay 5 --retry-all-errors \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" \
+            "${base_url}/api/cron/collect"
+          printf '\n'

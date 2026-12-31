@@ -1,0 +1,35 @@
+{
+  "institution": "Trường Đại học Tôn Đức Thắng",
+  "baseUrl": "https://tdtu.edu.vn/",
+  "discovery": {
+    "robotsTxt": true,
+    "sitemap": true,
+    "homepageLinks": true,
+    "rssAtomAlternateLinks": true,
+    "sameHostOnly": true,
+    "maxSitemapFiles": 3,
+    "maxListingPages": 4,
+    "maxArticlePagesPerRun": 20,
+    "maxCandidateUrls": 2000,
+    "frontPagePriorityCount": 5,
+    "articleConcurrency": 6,
+    "requestTimeoutMs": 4500,
+    "maxResponseBytes": 4194304,
+    "maxRedirects": 4,
+    "executionBudgetMs": 30000,
+    "maxRetriesPerRun": 6,
+    "retryMaxAttempts": 7,
+    "retryBaseDelaySeconds": 60,
+    "retryMaxDelaySeconds": 21600
+  },
+  "notes": [
+    "Không hard-code RSS/API chưa được xác minh.",
+    "Bộ thu thập đọc robots.txt, sitemap.xml và các liên kết có dấu hiệu là tin tức, thông báo hoặc sự kiện.",
+    "Chỉ đọc URL và redirect thuộc cùng host nguồn; dữ liệu từ nguồn ngoài host bị loại bỏ.",
+    "Có thể bổ sung URL trang danh mục đã xác minh bằng biến môi trường TDTU_NEWS_EXTRA_SEEDS, phân cách bằng dấu phẩy.",
+    "Candidate windows có cursor riêng theo sitemap để duyệt dần cả sitemap lớn hơn giới hạn mỗi lượt.",
+    "Bài lỗi được đưa vào retry queue với exponential backoff; lỗi kéo dài chuyển sang dead-letter state.",
+    "Mỗi lượt crawl có execution budget tổng thể, không chỉ timeout riêng từng request.",
+    "Execution budget crawler 30 giây dành phần còn lại của Vercel Function cho transaction, lịch sử chạy và giải phóng distributed lock."
+  ]
+}

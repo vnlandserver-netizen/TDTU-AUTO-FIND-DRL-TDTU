@@ -1,0 +1,166 @@
+'use strict';
+
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function loadDotEnv(file = path.resolve(__dirname, '..', '.env')) {
+  if (!fs.existsSync(file)) return;
+  for (const rawLine of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!match || process.env[match[1]] !== undefined) continue;
+    let value = match[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    } else {
+      value = value.replace(/\s+#.*$/, '').trim();
+    }
+    process.env[match[1]] = value;
+  }
+}
+
+function required(name) {
+  const value = String(process.env[name] || '').trim();
+  if (!value) throw new Error(`Thiếu biến môi trường ${name}. Hãy điền trong .env hoặc Vercel Environment Variables.`);
+  return value;
+}
+
+function buildSupabaseUrl(pathname) {
+  const base = new URL(required('SUPABASE_URL'));
+  if (base.protocol !== 'https:' || base.username || base.password) throw new Error('SUPABASE_URL phải là HTTPS hợp lệ.');
+  return new URL(`/rest/v1/${pathname}`, base.origin);
+}
+
+async function requestJson(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal, redirect: 'manual' });
+    const text = await response.text();
+    let body = null;
+    try { body = text ? JSON.parse(text) : null; } catch (_) { /* report status without dumping response body */ }
+    return { response, body };
+  } finally { clearTimeout(timer); }
+}
+
+function authHeaders() {
+  const key = required('SUPABASE_SERVICE_ROLE_KEY');
+  return { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' };
+}
+
+async function verifyTable(table, select) {
+  const endpoint = buildSupabaseUrl(table);
+  endpoint.searchParams.set('select', select);
+  endpoint.searchParams.set('limit', '1');
+  const { response } = await requestJson(endpoint, { headers: authHeaders() });
+  if (!response.ok) throw new Error(`Bảng ${table}: HTTP ${response.status}. Kiểm tra đã chạy đúng supabase/schema.sql và quyền service_role.`);
+  console.log(`PASS Supabase table: ${table}`);
+}
+
+async function rpc(name, payload, timeoutMs = 8000) {
+  const endpoint = buildSupabaseUrl(`rpc/${name}`);
+  const { response, body } = await requestJson(endpoint, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }, timeoutMs);
+  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Chạy lại schema v1.3.2 và kiểm tra quyền service_role.`);
+  return body;
+}
+
+async function verifySupabase() {
+  required('SUPABASE_URL');
+  required('SUPABASE_SERVICE_ROLE_KEY');
+  await verifyTable('tdtu_news', 'id');
+  await verifyTable('tdtu_news_crawler_state', 'id,listing_cursor_url,lock_token,lock_expires_at');
+  await verifyTable('tdtu_news_retry_queue', 'url,status,next_attempt_at');
+  await verifyTable('tdtu_news_crawl_runs', 'id,status,started_at');
+
+  const score = await rpc('tdtu_news_field_score', {
+    p_provenance: { title: { score: 73 } },
+    p_field: 'title'
+  });
+  if (Number(score) !== 73) throw new Error('RPC provenance score trả kết quả không như mong đợi.');
+  console.log('PASS Supabase RPC: tdtu_news_field_score');
+
+  const token = randomUUID();
+  const acquired = await rpc('tdtu_news_acquire_lock', { p_lock_token: token, p_lease_seconds: 30 });
+  if (acquired === true || acquired === 1) {
+    try {
+      const released = await rpc('tdtu_news_release_lock', { p_lock_token: token });
+      if (!(released === true || released === 1)) throw new Error('Đã lấy được crawler lock nhưng không giải phóng được.');
+      console.log('PASS Supabase RPC: acquire/release distributed lock');
+    } catch (error) {
+      // Best-effort release if the first release attempt failed for a transient reason.
+      try { await rpc('tdtu_news_release_lock', { p_lock_token: token }); } catch (_) { /* do not mask original error */ }
+      throw error;
+    }
+  } else {
+    console.log('WARN Crawler lock đang được worker khác giữ; bỏ qua kiểm tra lock để không gây gián đoạn.');
+  }
+}
+
+async function verifyDeployment() {
+  const siteValue = String(process.env.TDTU_HUB_URL || '').trim();
+  if (!siteValue) {
+    console.log('SKIP Vercel endpoints: chưa đặt TDTU_HUB_URL trong .env.');
+    return;
+  }
+  const site = new URL(siteValue);
+  if (site.protocol !== 'https:' || site.username || site.password) throw new Error('TDTU_HUB_URL phải là HTTPS hợp lệ.');
+  const base = site.origin;
+
+  const newsUrl = new URL('/api/news?limit=1', base);
+  const news = await requestJson(newsUrl, { headers: { Accept: 'application/json' } }, 12000);
+  if (!news.response.ok || !news.body?.ok || news.body.configured !== true) {
+    throw new Error(`/api/news chưa sẵn sàng (HTTP ${news.response.status}). Kiểm tra deploy và biến môi trường Supabase trên Vercel.`);
+  }
+  console.log('PASS Vercel endpoint: /api/news');
+
+  const secret = required('CRON_SECRET');
+  if (secret.length < 32) throw new Error('CRON_SECRET phải có ít nhất 32 ký tự.');
+  const statusUrl = new URL('/api/cron/status?limit=1', base);
+  const status = await requestJson(statusUrl, {
+    headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' }
+  }, 12000);
+  if (!status.response.ok || !status.body?.ok) {
+    throw new Error(`/api/cron/status chưa sẵn sàng (HTTP ${status.response.status}). Kiểm tra CRON_SECRET trên Vercel.`);
+  }
+  console.log('PASS Vercel endpoint: protected /api/cron/status');
+
+  if (process.argv.includes('--collect')) {
+    console.log('Đang yêu cầu chạy lượt crawl thật theo yêu cầu --collect…');
+    const collectUrl = new URL('/api/cron/collect', base);
+    const collect = await requestJson(collectUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' }
+    }, 75000);
+    if (![200, 202].includes(collect.response.status) || !collect.body?.ok) {
+      throw new Error(`Lượt crawl đầu tiên thất bại (HTTP ${collect.response.status}). Kiểm tra Vercel Function Logs.`);
+    }
+    console.log(`PASS Initial crawl: HTTP ${collect.response.status}${collect.body.skipped ? ' (đang có worker khác chạy)' : ''}`);
+    console.log('Kết quả crawler:', JSON.stringify({
+      discovered: collect.body.discovered,
+      attemptedArticleCount: collect.body.attemptedArticleCount,
+      successfulArticleCount: collect.body.successfulArticleCount,
+      failedArticleCount: collect.body.failedArticleCount,
+      budgetExhausted: collect.body.budgetExhausted
+    }));
+  } else {
+    console.log('SKIP collect: không chạy crawl tự động trong bước verify. Dùng --collect khi bạn chủ động muốn chạy lượt đầu tiên.');
+  }
+}
+
+(async () => {
+  loadDotEnv();
+  console.log('TDTU HUB connection verification (không hiển thị secrets)');
+  await verifySupabase();
+  await verifyDeployment();
+  console.log('\nKẾT QUẢ: các kết nối được kiểm tra đã sẵn sàng.');
+})().catch(error => {
+  console.error('\nKẾT QUẢ: CHƯA SẴN SÀNG');
+  console.error(error.message || 'Lỗi kết nối không xác định.');
+  process.exitCode = 1;
+});
