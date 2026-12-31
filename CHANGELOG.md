@@ -1,5 +1,15 @@
 # Changelog – TDTU HUB
 
+## v1.5.0 – Social Source Discovery & Bulk Onboarding
+
+- Thêm bộ truy vấn khám phá Facebook theo nhóm chủ đề TDTU; mở riêng kết quả Pages, Groups và Posts để quản trị viên rà nguồn thực tế.
+- Thêm nhập hàng loạt tối đa 100 Page/Group từ URL hoặc dòng `Tên | URL | page/group | PageID`.
+- API kiểm tra toàn bộ lô trước khi ghi, chuẩn hóa và loại trùng URL trong cùng lô; database dùng `ON CONFLICT DO NOTHING` để không ghi đè nguồn đã tồn tại.
+- Mặc định nguồn mới nhập ở chế độ thủ công; chỉ bật Meta Graph cho Fanpage khi quản trị viên xác nhận đã có quyền truy cập.
+- Bổ sung kiểm thử API bulk, trường hợp một dòng sai làm hủy toàn bộ lô và bỏ qua nguồn trùng. Bump PWA cache và đồng bộ phiên bản.
+- Facebook search được mở trong tài khoản của người dùng; không tuyên bố tự tìm toàn bộ Facebook hoặc đọc Group riêng tư.
+
+
 ## v1.3.2 – Deployment Readiness & Regression Hardening
 - Bổ sung kiểm thử tích hợp thật bằng HTTP mock cho sitemap khai báo trực tiếp trong `robots.txt` vượt giới hạn mỗi lượt và trang danh mục vượt giới hạn mỗi lượt; xác nhận cursor xoay vòng qua toàn bộ nguồn.
 - Sửa test hợp đồng API để xác nhận `listing_cursor_url` được đọc đúng từ Supabase.
@@ -80,3 +90,23 @@
 - Áp dụng nhất quán cho API tin tức, crawler REST/RPC và script `verify:connection`.
 - Bổ sung regression tests cho cả định dạng key mới và legacy.
 - Cập nhật hướng dẫn kết nối: ưu tiên Secret key mới; không sử dụng Publishable key cho backend.
+
+
+## v1.4.0 – Social Activity Sources & Facebook Page Collector
+
+- Thêm danh mục nguồn Facebook Page/Group lưu trong Supabase và giao diện quản trị trong phần Dữ liệu & cài đặt.
+- Thêm API quản trị nguồn được bảo vệ bằng `TDTU_HUB_ADMIN_TOKEN`, có bật/tắt/xóa nguồn và kiểm tra kiểu URL.
+- Thêm Meta Graph Page collector, chạy theo CRON và GitHub Actions; chỉ lưu bài có dấu hiệu hoạt động ĐRL, upsert theo permalink để giảm trùng.
+- Mở rộng API tin công khai để trả các bài hoạt động Facebook đã được xác thực theo `source_kind`; tiếp tục giới hạn tin website ở domain TDTU.
+- Group Facebook được lưu ở chế độ thủ công; không scrape Group hoặc nội dung riêng tư. Bộ lọc hoạt động dựa trên từ khóa, chỉ tạo ứng viên cần kiểm chứng, không xác nhận điểm ĐRL.
+- Tạo `.env.example`, bổ sung migration schema, preflight và smoke tests cho social collector.
+
+
+## v1.5.0 – Social Source Discovery & Bulk Onboarding
+
+- Thêm bộ truy vấn khám phá Facebook theo nhóm chủ đề TDTU; mở riêng kết quả Pages, Groups và Posts để quản trị viên rà nguồn thực tế.
+- Thêm nhập hàng loạt tối đa 100 Page/Group từ URL hoặc dòng `Tên | URL | page/group | PageID`. Group luôn ở chế độ thủ công.
+- API kiểm tra toàn bộ lô trước khi ghi, chuẩn hóa và loại trùng URL trong cùng lô; database dùng `ON CONFLICT DO NOTHING` để không ghi đè nguồn đã tồn tại.
+- Mặc định nguồn mới nhập ở chế độ thủ công; chỉ bật Meta Graph cho Fanpage khi quản trị viên xác nhận đã có quyền truy cập.
+- Bổ sung kiểm thử API bulk, trường hợp một dòng sai làm hủy toàn bộ lô và bỏ qua nguồn trùng. Bump PWA cache và đồng bộ phiên bản.
+- Facebook search được mở trong tài khoản của người dùng; không tuyên bố tự tìm toàn bộ Facebook hoặc đọc Group riêng tư.

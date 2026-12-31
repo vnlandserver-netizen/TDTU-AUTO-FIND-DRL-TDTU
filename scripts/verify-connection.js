@@ -69,14 +69,15 @@ async function rpc(name, payload, timeoutMs = 8000) {
     headers: { ...authHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   }, timeoutMs);
-  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Chạy lại schema v1.3.3 và kiểm tra quyền service_role.`);
+  if (!response.ok) throw new Error(`RPC ${name}: HTTP ${response.status}. Chạy lại schema v1.5.0 và kiểm tra quyền service_role.`);
   return body;
 }
 
 async function verifySupabase() {
   required('SUPABASE_URL');
   required('SUPABASE_SERVICE_ROLE_KEY');
-  await verifyTable('tdtu_news', 'id');
+  await verifyTable('tdtu_news', 'id,source_kind');
+  await verifyTable('tdtu_social_sources', 'id,platform,source_type,collect_mode,active');
   await verifyTable('tdtu_news_crawler_state', 'id,listing_cursor_url,lock_token,lock_expires_at');
   await verifyTable('tdtu_news_retry_queue', 'url,status,next_attempt_at');
   await verifyTable('tdtu_news_crawl_runs', 'id,status,started_at');
@@ -133,6 +134,18 @@ async function verifyDeployment() {
   }
   console.log('PASS Vercel endpoint: protected /api/cron/status');
 
+  const adminToken = String(process.env.TDTU_HUB_ADMIN_TOKEN || '').trim();
+  if (adminToken) {
+    const sourcesUrl = new URL('/api/social/sources', base);
+    const sources = await requestJson(sourcesUrl, { headers: { 'X-TDTU-ADMIN-TOKEN': adminToken, Accept: 'application/json' } }, 12000);
+    if (!sources.response.ok || !sources.body?.ok || !Array.isArray(sources.body.sources)) {
+      throw new Error(`/api/social/sources chưa sẵn sàng (HTTP ${sources.response.status}). Kiểm tra TDTU_HUB_ADMIN_TOKEN và migration v1.5.0.`);
+    }
+    console.log(`PASS Vercel endpoint: protected /api/social/sources (${sources.body.sources.length} sources)`);
+  } else {
+    console.log('SKIP social source admin: chưa đặt TDTU_HUB_ADMIN_TOKEN trong .env.');
+  }
+
   if (process.argv.includes('--collect')) {
     console.log('Đang yêu cầu chạy lượt crawl thật theo yêu cầu --collect…');
     const collectUrl = new URL('/api/cron/collect', base);
@@ -154,7 +167,25 @@ async function verifyDeployment() {
   } else {
     console.log('SKIP collect: không chạy crawl tự động trong bước verify. Dùng --collect khi bạn chủ động muốn chạy lượt đầu tiên.');
   }
+  if (process.argv.includes('--collect-social')) {
+    console.log('Đang yêu cầu chạy lượt thu thập Facebook Page theo yêu cầu --collect-social…');
+    const socialUrl = new URL('/api/cron/social-collect', base);
+    const social = await requestJson(socialUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' }
+    }, 75000);
+    if (![200, 202].includes(social.response.status) || !social.body?.ok) {
+      throw new Error(`Lượt thu thập Facebook thất bại (HTTP ${social.response.status}). Kiểm tra Meta token, quyền Page và Vercel Function Logs.`);
+    }
+    console.log('Kết quả Facebook collector:', JSON.stringify({
+      configured: social.body.configured, skipped: social.body.skipped, sourcesChecked: social.body.sourcesChecked,
+      postsRead: social.body.postsRead, activityCandidates: social.body.activityCandidates, saved: social.body.saved, sourceFailures: social.body.sourceFailures
+    }));
+  } else {
+    console.log('SKIP Facebook collection: dùng --collect-social khi bạn chủ động muốn kiểm tra Meta API.');
+  }
 }
+
 
 (async () => {
   loadDotEnv();

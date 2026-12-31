@@ -87,7 +87,9 @@ function setEnv(name, value) {
       assert.equal(options.headers.Authorization, 'Bearer server-only-test-key');
       return new Response(JSON.stringify([
         { id: '1', title: 'Tin kiểm thử TDTU', url: 'https://tdtu.edu.vn/tin-tuc/test', date: null, image_url: 'http://tdtu.edu.vn/image.jpg' },
-        { id: '2', title: 'Tin không thuộc TDTU', url: 'https://outside.example/news/test' }
+        { id: '2', title: 'Tin không thuộc TDTU', url: 'https://outside.example/news/test' },
+        { id: '3', title: 'Hoạt động ĐRL Facebook', url: 'https://www.facebook.com/tdtu.youth/posts/12345', source: 'Facebook · TDTU Youth', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity', date: '2026-12-30' },
+        { id: '4', title: 'Link Facebook giả mạo', url: 'https://outside.example/posts/123', source_url: 'https://www.facebook.com/tdtu.youth', source_kind: 'facebook_page', category: 'activity' }
       ]), {
         status: 200,
         headers: { 'Content-Type': 'application/json' }
@@ -97,7 +99,9 @@ function setEnv(name, value) {
     await newsHandler({ method: 'GET', query: { limit: '250' } }, successRes);
     assert.equal(successRes.statusCode, 200);
     assert.equal(successRes.body.configured, true);
-    assert.equal(successRes.body.posts.length, 1);
+    assert.equal(successRes.body.posts.length, 2, 'The public API should expose TDTU website records and validated Facebook activity records only.');
+    assert.equal(successRes.body.posts[1].source_kind, 'facebook_page');
+    assert.equal(successRes.body.posts[1].source_url, 'https://www.facebook.com/tdtu.youth', 'Facebook activity should retain its validated source Page URL.');
     assert.equal(successRes.body.posts[0].date, null, 'The public API must preserve unknown publication dates.');
     assert.equal(successRes.body.posts[0].image_url, null, 'The public API must reject insecure HTTP image URLs.');
     assert.equal(requestedUrl.searchParams.get('limit'), '100', 'API must cap the requested page size.');

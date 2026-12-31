@@ -1,13 +1,13 @@
 {
   "name": "tdtu-hub",
-  "version": "1.3.3",
+  "version": "1.5.0",
   "private": true,
   "description": "TDTU student hub with fair source discovery, retry-aware collection, deployment preflight and monitoring",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "test": "node tests/static-audit.js && node tests/startup-smoke.js && node tests/news-collector-smoke.js && node tests/api-smoke.js && node tests/sw-smoke.js && node tests/v130-regression.js && node tests/sql-contract-smoke.js",
+    "test": "node tests/static-audit.js && node tests/startup-smoke.js && node tests/news-collector-smoke.js && node tests/api-smoke.js && node tests/sw-smoke.js && node tests/v130-regression.js && node tests/sql-contract-smoke.js && node tests/social-smoke.js",
     "preflight": "node scripts/preflight.js",
     "verify:connection": "node scripts/verify-connection.js"
   }

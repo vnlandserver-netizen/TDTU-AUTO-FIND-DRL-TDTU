@@ -1,6 +1,6 @@
 # Phân tích bộ RAR được cung cấp
 
-> **Trạng thái dự án hiện tại:** mã nguồn mới nhất là **TDTU HUB v1.3.2 – Deployment Readiness & Regression Hardening**. Các phần dưới đây ghi lại quá trình phân tích nguồn RAR ban đầu và lịch sử các lần nâng cấp; phần kiểm toán v1.3.2 ở cuối tài liệu mô tả kiến trúc hiện hành và giới hạn kiểm chứng.
+> **Lưu ý về thời điểm tài liệu:** báo cáo phân tích và kiểm toán ban đầu được lập ở giai đoạn v1.3.2. Sau đó dự án tiếp tục được nâng cấp; mã nguồn hiện tại trong gói phát hành là **TDTU HUB v1.5.0 – Social Source Discovery & Bulk Onboarding**. Nội dung phía dưới vẫn được giữ như lịch sử phân tích, không phải mô tả đầy đủ của v1.5.0. Xem README.md và CONNECTION_HANDOFF.md để biết hướng dẫn phiên bản mới.
 
 ## Mục tiêu trong file hướng dẫn
 

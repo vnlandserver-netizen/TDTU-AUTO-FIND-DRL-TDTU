@@ -17,7 +17,9 @@ const sources = JSON.parse(read('news-sources.json'));
 const dynamicIds = new Set([
   'dialogSubmit', 'dialogDanger', 'dialogCancel', 'detailSaveEvent',
   'importFileInput', 'settingsClear', 'settingsExport', 'settingsFeedback',
-  'settingsImport', 'settingsTrash'
+  'settingsImport', 'settingsTrash', 'settingsSocialSources', 'socialLoadSources',
+  'socialSourcesList', 'socialBulkImport', 'field-socialBulkInput', 'field-socialBulkMode', 'field-socialSourceType', 'field-socialCollectMode', 'field-socialExternalId',
+  'field-socialSourceName', 'field-socialSourceUrl'
 ]);
 
 function assertFile(file) {
@@ -43,7 +45,7 @@ for (const icon of manifest.icons || []) assertFile(icon.src.replace(/^\//, ''))
 for (const asset of ['/assets/favicon.svg', '/assets/icon-192.png', '/assets/icon-512.png']) assertFile(asset.slice(1));
 
 assert.equal(data.match(/version:\s*'([^']+)'/)?.[1], `v${packageJson.version}`, 'Frontend and package versions must match.');
-assert.equal(packageJson.version, '1.3.3');
+assert.equal(packageJson.version, '1.5.0');
 assert.ok(fs.existsSync(path.join(root, 'scripts/preflight.js')), 'Local preflight script must be included.');
 assert.ok(fs.existsSync(path.join(root, 'scripts/verify-connection.js')), 'Remote connection verifier must be included.');
 assert.ok(fs.existsSync(path.join(root, 'CONNECTION_HANDOFF.md')), 'A step-by-step connection handoff must be included.');
@@ -51,7 +53,11 @@ assert.equal(packageJson.scripts.preflight, 'node scripts/preflight.js');
 assert.equal(packageJson.scripts['verify:connection'], 'node scripts/verify-connection.js');
 assert.equal(sources.discovery.maxCandidateUrls, 2000);
 assert.equal(sources.discovery.frontPagePriorityCount, 5);
-assert.ok(vercel.crons?.some(job => job.path === '/api/cron/collect'), 'Cron route must be scheduled.');
+assert.ok(vercel.crons?.some(job => job.path === '/api/cron/collect'), 'News cron route must be scheduled.');
+assert.ok(vercel.crons?.some(job => job.path === '/api/cron/social-collect'), 'Social cron route must be scheduled.');
+assertFile('api/social/sources.js');
+assertFile('api/cron/social-collect.js');
+assertFile('api/_lib/social.js');
 const workflow = read('.github/workflows/news-collector.yml');
 assert.match(workflow, /cron:\s*'15,45 \* \* \* \*'/, 'Optional GitHub Actions scheduler must support a 30-minute collection cadence.');
 assert.match(workflow, /secrets\.CRON_SECRET/, 'GitHub Actions must send the Cron secret only through repository secrets.');
@@ -87,11 +93,14 @@ assert.match(csp, /https:\/\/fonts\.gstatic\.com/, 'CSP must permit the font-fil
 assert.match(read('app.js'), /map\(post => sanitizeRemotePost\(post\)\)/, 'Remote published dates must be derived in the Vietnam timezone, not sliced as UTC text.');
 assert.doesNotMatch(read('app.js'), /fetch\(['"]\/api\/news\?limit=80['"], \{ cache: 'no-store'/, 'Do not bypass the CDN cache for the public news endpoint.');
 assert.match(read('sw.js'), /url\.pathname\.startsWith\('\/api\/'\)/, 'Service worker must bypass API routes.');
-assert.match(read('sw.js'), /tdtu-hub-static-v9/, 'Service worker cache must be versioned when its strategy changes.');
+assert.match(read('sw.js'), /tdtu-hub-static-v11/, 'Service worker cache must be versioned when its strategy changes.');
+assert.match(app, /socialBulkImport/, 'Social source management must expose bulk onboarding.');
+assert.match(app, /facebook\.com\/search\/groups/, 'Social discovery must link to Facebook Group search.');
+assert.match(read('api/social/sources.js'), /resolution=ignore-duplicates/, 'Bulk source import must not overwrite an existing source.');
 assertFile('tests/sw-smoke.js');
 assert.doesNotMatch(app + data + index, /SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET/, 'Server secrets must never appear in public frontend files.');
 
-for (const file of ['app.js', 'data.js', 'api/news.js', 'api/cron/collect.js', 'api/cron/status.js', 'api/_lib/news.js', 'sw.js', 'scripts/preflight.js', 'scripts/verify-connection.js']) {
+for (const file of ['app.js', 'data.js', 'api/news.js', 'api/cron/collect.js', 'api/cron/social-collect.js', 'api/cron/status.js', 'api/social/sources.js', 'api/_lib/news.js', 'api/_lib/social.js', 'sw.js', 'scripts/preflight.js', 'scripts/verify-connection.js']) {
   execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
 }
 

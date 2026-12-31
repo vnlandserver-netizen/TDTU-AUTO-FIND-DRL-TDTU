@@ -1,4 +1,4 @@
--- TDTU HUB v1.3.3: dữ liệu tin, retry queue, provenance, rotating source cursors và monitoring.
+-- TDTU HUB v1.5.0: crawler TDTU + nguồn Facebook Page, activity candidates và quản trị nguồn social.
 -- Chạy toàn bộ script trong Supabase SQL Editor của project bạn sở hữu.
 
 create extension if not exists pgcrypto;
@@ -559,3 +559,45 @@ grant select, insert, update, delete on public.tdtu_news_crawler_state to servic
 grant select, insert, update, delete on public.tdtu_news_retry_queue to service_role;
 grant select, insert, update, delete on public.tdtu_news_crawl_runs to service_role;
 grant usage, select on sequence public.tdtu_news_crawl_runs_id_seq to service_role;
+
+
+-- v1.5.0: Nguồn social. Page có thể thu thập qua Meta Graph API khi token có quyền phù hợp.
+-- Group được lưu như nguồn theo dõi thủ công; schema không cấp quyền đọc/scrape Group.
+alter table public.tdtu_news
+  add column if not exists source_kind text not null default 'tdtu_website';
+
+alter table public.tdtu_news
+  drop constraint if exists tdtu_news_source_kind_check;
+alter table public.tdtu_news
+  add constraint tdtu_news_source_kind_check
+  check (source_kind in ('tdtu_website', 'facebook_page', 'manual'));
+
+create table if not exists public.tdtu_social_sources (
+  id uuid primary key default gen_random_uuid(),
+  platform text not null default 'facebook' check (platform = 'facebook'),
+  source_type text not null check (source_type in ('page', 'group')),
+  name text not null check (char_length(name) between 1 and 120),
+  url text not null unique,
+  external_id text,
+  collect_mode text not null default 'manual' check (collect_mode in ('meta_graph', 'manual')),
+  active boolean not null default true,
+  last_fetched_at timestamptz,
+  last_success_at timestamptz,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint tdtu_social_group_manual_check check (source_type <> 'group' or collect_mode = 'manual'),
+  constraint tdtu_social_page_id_check check (source_type <> 'page' or collect_mode <> 'meta_graph' or external_id is not null)
+);
+
+create index if not exists tdtu_social_sources_active_idx
+  on public.tdtu_social_sources (active, collect_mode, last_fetched_at asc nulls first);
+
+alter table public.tdtu_social_sources enable row level security;
+
+-- Không tạo policy cho anon/authenticated; chỉ server Vercel dùng service key truy cập.
+revoke all on public.tdtu_social_sources from public, anon, authenticated;
+grant select, insert, update, delete on public.tdtu_social_sources to service_role;
+
+create index if not exists tdtu_news_source_kind_idx
+  on public.tdtu_news (source_kind, published_at desc nulls last);

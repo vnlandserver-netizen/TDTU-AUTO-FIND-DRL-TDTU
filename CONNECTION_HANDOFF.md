@@ -1,10 +1,10 @@
-# TDTU HUB v1.3.3 – Hướng dẫn kết nối để kích hoạt production
+# TDTU HUB v1.5.0 – Hướng dẫn kết nối production và Facebook collector
 
 Mã nguồn đã được kiểm tra cục bộ. Các bước dưới đây là phần cần thao tác trong tài khoản Supabase, GitHub và Vercel của bạn. Chat không cần và không nên nhận bất kỳ secret nào.
 
 ## A. Kiểm tra mã nguồn trên máy
 
-1. Tải và giải nén `TDTU_HUB_TDTU_v1.3.3.zip`.
+1. Tải và giải nén `TDTU_HUB_TDTU_v1.5.0.zip`.
 2. Mở terminal tại đúng thư mục gốc chứa `index.html`, `package.json`, `api/` và `supabase/`.
 3. Cần Node.js 20 trở lên.
 4. Chạy:
@@ -14,11 +14,11 @@ npm test
 npm run preflight
 ```
 
-`npm run preflight` hiện báo thiếu ba biến kết nối nếu bạn chưa cấu hình. Đây là cảnh báo dự kiến, không phải lỗi mã nguồn.
+`npm run preflight` sẽ cảnh báo những biến kết nối hoặc Meta API còn thiếu nếu bạn chưa cấu hình. Đây là cảnh báo dự kiến, không phải lỗi mã nguồn.
 
 ## B. Tạo và chuẩn bị Supabase
 
-1. Tạo một project Supabase do bạn sở hữu. Chọn region gần người dùng của bạn nếu có lựa chọn phù hợp.
+1. Dùng Supabase project đã xác nhận dành cho TDTU HUB hoặc tạo project riêng. Sao lưu dữ liệu trước mọi migration.
 2. Chờ database khởi tạo xong, mở **SQL Editor → New query**.
 3. Mở file `supabase/schema.sql` trong dự án, sao chép toàn bộ nội dung và chạy một lần trong SQL Editor.
 4. Chỉ tiếp tục khi Supabase báo query hoàn tất không có lỗi. Nếu có lỗi, giữ nguyên thông báo lỗi và chưa deploy crawler.
@@ -43,7 +43,7 @@ npm run preflight
 4. Build Command: để trống. Output Directory: `.`. Install Command có thể để mặc định; dự án dùng Node.js built-in và không yêu cầu thư viện ngoài.
 5. Trong **Project → Settings → Environment Variables**, thêm các biến cho Production:
 
-**Supabase API key mới:** Trong Project Settings → API Keys, dùng giá trị đầy đủ ở mục **Secret keys** (`sb_secret_...`), không dùng Publishable key. Đặt giá trị đó vào biến `SUPABASE_SERVICE_ROLE_KEY` như bảng bên dưới. v1.3.3 nhận diện `sb_secret_` và chỉ gửi qua header `apikey`, không coi nó là JWT Bearer. Không chia sẻ khóa này và không đưa vào frontend/GitHub.
+**Supabase API key mới:** Trong Project Settings → API Keys, dùng giá trị đầy đủ ở mục **Secret keys** (`sb_secret_...`), không dùng Publishable key. Đặt giá trị đó vào biến `SUPABASE_SERVICE_ROLE_KEY` như bảng bên dưới. v1.5.0 nhận diện `sb_secret_` và chỉ gửi qua header `apikey`, không coi nó là JWT Bearer. Không chia sẻ khóa này và không đưa vào frontend/GitHub.
 
 | Tên | Giá trị |
 |---|---|
@@ -52,6 +52,10 @@ npm run preflight
 | `CRON_SECRET` | Chuỗi ngẫu nhiên tối thiểu 32 ký tự |
 | `TDTU_NEWS_BASE_URL` | `https://tdtu.edu.vn/` (có thể bỏ trống để dùng mặc định) |
 | `TDTU_NEWS_EXTRA_SEEDS` | Để trống ở lần đầu; chỉ thêm URL danh mục/sitemap đã xác minh sau |
+| `TDTU_HUB_ADMIN_TOKEN` | Token quản trị nguồn social, tối thiểu 32 ký tự |
+| `META_GRAPH_ACCESS_TOKEN` | Token Meta có quyền truy cập các Fanpage đã thêm (để trống nếu chưa sẵn sàng) |
+| `META_GRAPH_API_VERSION` | Phiên bản còn hỗ trợ trong Meta App Dashboard, dạng `vXX.X` (để trống nếu chưa sẵn sàng) |
+| `META_SOCIAL_MAX_SOURCES` | Tùy chọn, mặc định 5 Page mỗi lượt |
 
 Tạo `CRON_SECRET` ở máy bạn bằng lệnh:
 
@@ -60,6 +64,16 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
 Lưu giá trị vừa tạo trực tiếp vào Vercel; không gửi giá trị đó trong chat. Dùng cùng giá trị cho GitHub Actions ở bước E.
+
+### Bật quản trị nguồn Facebook và thu thập Page
+
+1. Tạo `TDTU_HUB_ADMIN_TOKEN` bằng lệnh `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` (tối thiểu 32 ký tự) và lưu riêng trong Vercel.
+2. Khi muốn tự thu thập Fanpage, tạo/cấu hình Meta App và lấy access token được cấp quyền cho các Page mà bạn có quyền quản lý. Thêm `META_GRAPH_ACCESS_TOKEN` vào Vercel.
+3. Chọn phiên bản Graph API còn được Meta hỗ trợ trong Meta App Dashboard, rồi đặt vào `META_GRAPH_API_VERSION` theo dạng `vXX.X`. Không dùng phiên bản ví dụ nếu đã hết hỗ trợ.
+4. Với Group Facebook, hệ thống chỉ lưu nguồn và theo dõi thủ công; không bật tự động scrape Group.
+5. Sau khi deploy, mở **Dữ liệu & cài đặt → Quản lý nguồn Facebook** trong website, nhập Admin token và thêm Page/Group. Thêm Page ID hoặc username nếu URL không tự trích được.
+
+Không gửi `TDTU_HUB_ADMIN_TOKEN` hoặc `META_GRAPH_ACCESS_TOKEN` cho chat và không commit vào GitHub.
 
 6. Redeploy sau khi thêm Environment Variables.
 7. Mở `https://<domain-vercel>/api/news?limit=1`. Endpoint cần trả JSON với `configured: true`. Danh sách tin rỗng ở lần đầu là bình thường nếu crawler chưa chạy.
@@ -73,8 +87,8 @@ Vercel Cron trong dự án là lịch dự phòng hằng ngày. Lịch mỗi 30 
    - `TDTU_HUB_URL`: URL deploy HTTPS, ví dụ `https://ten-du-an.vercel.app`.
    - `CRON_SECRET`: cùng secret đã lưu trong Vercel.
 3. Mở tab **Actions**, cho phép workflow chạy nếu GitHub yêu cầu.
-4. Chọn workflow **TDTU HUB news collector** → **Run workflow** để chạy thử.
-5. Kiểm tra bước “Trigger scheduled news collection” thành công.
+4. Chọn workflow **TDTU HUB news and social collectors** → **Run workflow** để chạy thử.
+5. Kiểm tra bước “Trigger scheduled news collection và Trigger scheduled Facebook Page collection” thành công.
 
 Không đặt `SUPABASE_SERVICE_ROLE_KEY` trong GitHub Actions. Workflow chỉ cần URL deploy và Cron secret.
 
@@ -96,6 +110,9 @@ SUPABASE_SERVICE_ROLE_KEY=<secret-service-role-key>
 CRON_SECRET=<same-cron-secret-as-vercel>
 TDTU_HUB_URL=https://<your-vercel-domain>
 TDTU_NEWS_BASE_URL=https://tdtu.edu.vn/
+TDTU_HUB_ADMIN_TOKEN=<your-admin-token>
+META_GRAPH_ACCESS_TOKEN=
+META_GRAPH_API_VERSION=
 ```
 
 Sau đó chạy:
@@ -104,7 +121,7 @@ Sau đó chạy:
 npm run verify:connection
 ```
 
-Lệnh này kiểm tra các bảng, RPC, acquire/release lock, endpoint tin công khai và endpoint status có bảo vệ. Nó **không** tự thu thập tin.
+Lệnh này kiểm tra các bảng/RPC, endpoint tin công khai và endpoint status. Nếu `.env` có `TDTU_HUB_ADMIN_TOKEN`, nó kiểm tra thêm API quản trị nguồn. Nó **không** tự thu thập tin hoặc Facebook.
 
 Khi tất cả kiểm tra PASS, chạy lượt đầu tiên có chủ đích:
 
@@ -112,7 +129,17 @@ Khi tất cả kiểm tra PASS, chạy lượt đầu tiên có chủ đích:
 npm run verify:connection -- --collect
 ```
 
-Lượt này gọi `/api/cron/collect` trên Vercel. Sau đó xem:
+Lượt này gọi `/api/cron/collect` trên Vercel.
+
+Nếu Meta Graph API đã được cấu hình, chạy thêm lượt Facebook bằng lệnh riêng:
+
+```bash
+npm run verify:connection -- --collect-social
+```
+
+Lệnh này gọi `/api/cron/social-collect`; nếu chưa có Meta token, endpoint sẽ trả trạng thái bỏ qua thay vì giả vờ đã quét.
+
+Sau đó xem:
 
 - `https://<your-vercel-domain>/api/news?limit=80`
 - `https://<your-vercel-domain>/api/cron/status?limit=20` (cần Authorization Bearer CRON_SECRET, nên xem qua công cụ verify hoặc gọi bằng terminal)
@@ -131,6 +158,18 @@ Không gửi `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, file `.env`, ảnh ch�
 ## Giới hạn hiện tại
 
 - Đây là dự án cộng đồng độc lập, không phải sản phẩm chính thức của TDTU.
-- Tin tức được lấy từ nguồn công khai trên cùng host `tdtu.edu.vn`; chưa tích hợp Facebook hoặc tự động truy cập site khoa/viện ở domain độc lập.
+- Tự động thu thập TDTU từ domain `tdtu.edu.vn`; Facebook Page collector chỉ hoạt động với Page đã được thêm và Meta token có quyền. Phiên bản này có các liên kết hỗ trợ khám phá Facebook Search và nhập nguồn hàng loạt, nhưng chưa tự lập chỉ mục toàn Facebook; chưa tự thu thập Group và chưa tự truy cập site khoa/viện ở domain độc lập.
 - Đã kiểm thử mã bằng Node.js/HTTP mocks và SQL contract; migration trên Supabase thật và crawl live chỉ được xác nhận sau khi bạn kết nối.
 - Điểm, học kỳ, lịch cá nhân vẫn lưu trên trình duyệt; chưa có đăng nhập hoặc đồng bộ dữ liệu cá nhân giữa thiết bị.
+
+
+## H. Khám phá và nhập danh sách nguồn
+
+1. Mở **Dữ liệu & cài đặt → Quản lý nguồn Facebook** và nhập `TDTU_HUB_ADMIN_TOKEN`.
+2. Trong **Khám phá nguồn Facebook TDTU**, chọn truy vấn phù hợp và mở Pages, Groups hoặc Posts.
+3. Tự xác minh nguồn thuộc TDTU; sao chép URL Page/Group thực tế, không lấy URL bài đăng cá nhân làm URL nguồn.
+4. Dán nhiều nguồn vào **Nhập hàng loạt**. Mỗi dòng: `Tên | URL | page/group | PageID`. Có thể chỉ dán URL nếu muốn hệ thống suy ra tên gần đúng và loại Group từ đường dẫn.
+5. Để chế độ thủ công ở lần đầu. Chỉ chọn Meta Graph API cho Page mà token/app đã được cấp quyền.
+6. Nhấn **Kiểm tra và nhập danh sách**. Nếu có dòng sai, server từ chối cả lô và báo số dòng cần sửa; nguồn trùng được bỏ qua.
+
+Facebook Search có thể hiển thị kết quả khác nhau theo tài khoản và trạng thái đăng nhập. Các liên kết tìm kiếm không chứng minh nguồn đã được xác minh và không cho phép đọc nội dung riêng tư.

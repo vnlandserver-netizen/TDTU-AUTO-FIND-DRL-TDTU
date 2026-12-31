@@ -25,7 +25,7 @@ function loadDotEnv(file = path.join(root, '.env')) {
 loadDotEnv();
 const requiredFiles = [
   'index.html', 'app.js', 'data.js', 'styles.css', 'api/news.js',
-  'api/cron/collect.js', 'api/cron/status.js', 'api/_lib/news.js',
+  'api/cron/collect.js', 'api/cron/social-collect.js', 'api/cron/status.js', 'api/social/sources.js', 'api/_lib/news.js', 'api/_lib/social.js',
   'supabase/schema.sql', '.github/workflows/news-collector.yml',
   'scripts/verify-connection.js'
 ];
@@ -36,7 +36,7 @@ if (Number(process.versions.node.split('.')[0]) < 20) failures.push('Node.js 20 
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(root, file))) failures.push(`Thiếu tệp: ${file}`);
 }
-if (packageJson.version !== '1.3.3') failures.push('Phiên bản package.json không phải 1.3.3.');
+if (packageJson.version !== '1.5.0') failures.push('Phiên bản package.json không phải 1.5.0.');
 if (!String(manifest.name || '').includes('TDTU HUB') || !Array.isArray(manifest.icons) || !manifest.icons.length) {
   failures.push('PWA manifest không hợp lệ hoặc thiếu icon.');
 } else {
@@ -50,6 +50,7 @@ if (!/^https:\/\/tdtu\.edu\.vn\/?$/i.test(sources.baseUrl || '')) {
   failures.push('Nguồn mặc định không phải HTTPS tdtu.edu.vn.');
 }
 if (!vercel.crons?.some(item => item.path === '/api/cron/collect')) failures.push('Thiếu Vercel Cron /api/cron/collect.');
+if (!vercel.crons?.some(item => item.path === '/api/cron/social-collect')) failures.push('Thiếu Vercel Cron /api/cron/social-collect.');
 if (!read('.gitignore').split(/\r?\n/).includes('.env*')) failures.push('.gitignore phải loại trừ các tệp .env*.');
 if (/SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET/.test(read('app.js') + read('data.js') + read('index.html'))) {
   failures.push('Phát hiện tên biến bí mật trong frontend công khai.');
@@ -66,6 +67,10 @@ if (env.SUPABASE_URL) {
   } catch (_) { failures.push('SUPABASE_URL không phải URL hợp lệ.'); }
 }
 if (env.CRON_SECRET && env.CRON_SECRET.length < 32) failures.push('CRON_SECRET phải có ít nhất 32 ký tự.');
+if (env.TDTU_HUB_ADMIN_TOKEN && env.TDTU_HUB_ADMIN_TOKEN.length < 32) failures.push('TDTU_HUB_ADMIN_TOKEN phải có ít nhất 32 ký tự.');
+if (env.META_GRAPH_API_VERSION && !/^v\d+\.\d+$/.test(env.META_GRAPH_API_VERSION)) failures.push('META_GRAPH_API_VERSION phải có dạng vXX.X, ví dụ phiên bản còn được Meta hỗ trợ.');
+if (!env.TDTU_HUB_ADMIN_TOKEN) warnings.push('Chưa có TDTU_HUB_ADMIN_TOKEN: màn hình quản lý nguồn Facebook sẽ từ chối thao tác quản trị.');
+if (!env.META_GRAPH_ACCESS_TOKEN || !env.META_GRAPH_API_VERSION) warnings.push('Chưa cấu hình Meta Graph API: Fanpage được lưu nhưng chưa tự thu thập. Group luôn ở chế độ thủ công.');
 if (env.TDTU_NEWS_BASE_URL) {
   try {
     const url = new URL(env.TDTU_NEWS_BASE_URL);

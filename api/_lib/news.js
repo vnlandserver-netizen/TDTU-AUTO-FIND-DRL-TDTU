@@ -454,7 +454,7 @@ async function fetchText(rawUrl, timeoutMs = 12000, allowedBase = null, options 
         signal: controller.signal,
         redirect: 'manual',
         headers: {
-          'User-Agent': 'TDTU-HUB-NewsCollector/1.3.3 (independent student community project)',
+          'User-Agent': 'TDTU-HUB-NewsCollector/1.5.0 (independent student community project)',
           'Accept': 'text/html,application/xhtml+xml,application/xml,text/xml,application/rss+xml,application/atom+xml;q=0.9,*/*;q=0.7'
         }
       });
@@ -1448,7 +1448,7 @@ async function getDueRetryItems(limit = 12, env = process.env) {
       signal: controller.signal,
       headers: supabaseApiHeaders(key, { Accept: 'application/json' })
     });
-    if (!response.ok) throw new Error(`Không đọc được retry queue (HTTP ${response.status}). Hãy chạy schema v1.3.3.`);
+    if (!response.ok) throw new Error(`Không đọc được retry queue (HTTP ${response.status}). Hãy chạy schema v1.5.0.`);
     const rows = await response.json();
     if (!Array.isArray(rows)) throw new Error('Retry queue trả dữ liệu không hợp lệ.');
     return rows.filter(row => isOfficialTdtuUrl(row.url) && isOfficialTdtuUrl(row.source_group))

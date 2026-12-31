@@ -11,19 +11,43 @@ function isSafeOfficialUrl(value) {
   }
 }
 
+function isSafeFacebookActivity(row) {
+  if (row?.source_kind !== 'facebook_page' || row?.category !== 'activity') return false;
+  try {
+    const post = new URL(String(row.url || ''));
+    const source = new URL(String(row.source_url || ''));
+    const allowed = new Set(['facebook.com', 'www.facebook.com', 'm.facebook.com']);
+    const postPath = `${post.pathname.toLowerCase()}/`;
+    const isPost = /\/(posts|permalink|photo\.php|watch|videos|reel|reels)\//.test(postPath) || post.pathname.toLowerCase() === '/watch' || post.pathname.toLowerCase() === '/photo.php';
+    return post.protocol === 'https:' && source.protocol === 'https:' && allowed.has(post.hostname.toLowerCase()) && allowed.has(source.hostname.toLowerCase()) &&
+      !post.username && !post.password && !post.port && !source.username && !source.password && !source.port && isPost;
+  } catch (_) { return false; }
+}
+
+function isSafeFacebookSourceUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && ['facebook.com', 'www.facebook.com', 'm.facebook.com'].includes(host) &&
+      !url.username && !url.password && !url.port && !url.pathname.toLowerCase().startsWith('/groups/');
+  } catch (_) { return false; }
+}
+
 function sanitizeRows(rows) {
   return rows.filter(row => row && typeof row === 'object' && !Array.isArray(row) &&
-    String(row.title || '').trim() && isSafeOfficialUrl(row.url))
+    String(row.title || '').trim() && (isSafeOfficialUrl(row.url) || isSafeFacebookActivity(row)))
     .map(row => ({
       id: String(row.id || '').slice(0, 80),
       title: String(row.title || '').slice(0, 400),
       description: String(row.description || '').slice(0, 900),
       url: String(row.url).slice(0, 2048),
       source: String(row.source || 'Đại học Tôn Đức Thắng').slice(0, 200),
+      source_url: typeof row.source_url === 'string' && row.source_url.length <= 2048 && (isSafeOfficialUrl(row.source_url) || isSafeFacebookSourceUrl(row.source_url)) ? row.source_url : null,
       category: ['news', 'notice', 'activity'].includes(row.category) ? row.category : 'news',
       date: /^\d{4}-\d{2}-\d{2}$/.test(String(row.date || '')) ? row.date : null,
       published_at: row.published_at && !Number.isNaN(Date.parse(row.published_at)) ? new Date(row.published_at).toISOString() : null,
-      image_url: typeof row.image_url === 'string' && row.image_url.length <= 2048 && isSafeHttpsImage(row.image_url) ? row.image_url : null
+      image_url: typeof row.image_url === 'string' && row.image_url.length <= 2048 && isSafeHttpsImage(row.image_url) ? row.image_url : null,
+      source_kind: row.source_kind === 'facebook_page' ? 'facebook_page' : 'tdtu_website'
     }));
 }
 
@@ -63,7 +87,7 @@ module.exports = async function handler(req, res) {
       throw new Error('SUPABASE_URL must be a valid HTTPS URL.');
     }
     const endpoint = new URL(`${supabaseBase.origin}/rest/v1/tdtu_news`);
-    endpoint.searchParams.set('select', 'id,title,description,url,source,category,date,published_at,image_url');
+    endpoint.searchParams.set('select', 'id,title,description,url,source,source_url,source_kind,category,date,published_at,image_url');
     endpoint.searchParams.set('order', 'published_at.desc.nullslast,date.desc.nullslast');
     endpoint.searchParams.set('limit', String(limit));
 
