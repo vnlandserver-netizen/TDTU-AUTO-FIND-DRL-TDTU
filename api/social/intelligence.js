@@ -1,16 +1,8 @@
 'use strict';
 
-const { timingSafeEqual } = require('node:crypto');
+const { isAdminRequest, isSameOriginRequest } = require('../_lib/admin-auth');
 const { runActivityAnalysis } = require('../_lib/activity-analysis-service');
 
-function adminAuthorized(req) {
-  const expected = String(process.env.TDTU_HUB_ADMIN_TOKEN || '');
-  const supplied = String(req.headers['x-tdtu-admin-token'] || '');
-  if (expected.length < 32 || !supplied) return false;
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(supplied, 'utf8');
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 function supabaseHeaders(key, extra = {}) {
   return {
@@ -58,7 +50,8 @@ module.exports = async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST, PATCH');
     return res.status(405).json({ ok: false, error: 'Method not allowed.' });
   }
-  if (!adminAuthorized(req)) return res.status(401).json({ ok: false, error: 'Admin token không hợp lệ hoặc chưa được cấu hình.' });
+  if (!isAdminRequest(req)) return res.status(401).json({ ok: false, error: 'Admin session hết hạn hoặc chưa đăng nhập.' });
+  if (req.method !== 'GET' && !isSameOriginRequest(req)) return res.status(403).json({ ok: false, error: 'Cross-origin admin request rejected.' });
 
   try {
     if (req.method === 'GET') {

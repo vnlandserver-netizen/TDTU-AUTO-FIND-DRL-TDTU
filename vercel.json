@@ -98,6 +98,12 @@
     },
     "api/cron/analyze-activities.js": {
       "maxDuration": 60
+    },
+    "api/admin/session.js": {
+      "maxDuration": 10
+    },
+    "api/social/collect-now.js": {
+      "maxDuration": 60
     }
   }
 }

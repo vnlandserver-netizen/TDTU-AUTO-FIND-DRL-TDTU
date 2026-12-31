@@ -21,7 +21,8 @@
   let toastTimer = null;
   let searchQuery = '';
   let remotePosts = [];
-  let socialAdminToken = ''; // Kept in memory only; never written to localStorage.
+  let adminSessionAuthenticated = false; // Server verifies an HttpOnly cookie; no admin token is kept in frontend state.
+  let activeAdminSessionRenderer = null;
   let newsSyncMessage = 'Đang kết nối nguồn tin tự động…';
   let newsSyncTone = 'loading';
   const REMOTE_NEWS_CACHE_KEY = 'tdtu-hub-remote-news-cache-v1';
@@ -854,7 +855,7 @@
   }
 
   function openSettingsDialog() {
-    const content = `<div class="settings-group"><h3>DỮ LIỆU CÁ NHÂN</h3><div class="settings-row"><div><strong>Xuất dữ liệu</strong><small>Tạo file JSON gồm học kỳ, điểm, lịch, nội dung và lịch sử xóa.</small></div><button class="outline-button" id="settingsExport">Xuất file</button></div><div class="settings-row"><div><strong>Nhập dữ liệu</strong><small>Khôi phục từ file JSON đã xuất trước đó.</small></div><button class="outline-button" id="settingsImport">Chọn file</button><input id="importFileInput" type="file" accept="application/json,.json" hidden></div><div class="settings-row"><div><strong>Lịch sử đã xóa</strong><small>Khôi phục mục đã xóa trước đây.</small></div><button class="outline-button" id="settingsTrash">Mở lịch sử</button></div></div><div class="settings-group"><h3>NGUỒN SOCIAL & HOẠT ĐỘNG ĐRL</h3><div class="settings-row"><div><strong>Quản lý nguồn Facebook</strong><small>Đăng ký Fanpage và Group. Fanpage có thể tự thu thập qua Meta Graph API khi đã cấp quyền; Group được lưu để theo dõi thủ công.</small></div><button class="outline-button" id="settingsSocialSources">Quản lý nguồn</button></div><div class="settings-row"><div><strong>Phân tích hoạt động bằng AI</strong><small>Phân loại bài đăng, trích xuất ngày, hạn đăng ký, địa điểm và đưa kết quả vào hàng chờ kiểm duyệt.</small></div><button class="outline-button" id="settingsActivityIntel">Mở phân tích</button></div></div><div class="settings-group"><h3>GÓP Ý & PHẢN HỒI</h3><div class="settings-row"><div><strong>Gửi góp ý cho người phát triển</strong><small>Góp ý sẽ được lưu trong file dữ liệu của bạn; trang này chưa có máy chủ nhận góp ý.</small></div><button class="outline-button" id="settingsFeedback">Viết góp ý</button></div></div><div class="settings-group"><h3>THÔNG TIN ỨNG DỤNG</h3><div class="settings-row"><div><strong>TDTU HUB · Bản cộng đồng</strong><small>Không phải sản phẩm chính thức của TDTU. Tin công khai được tải từ máy chủ; điểm, lịch và dữ liệu cá nhân chỉ lưu trên thiết bị, chưa có đăng nhập hoặc đồng bộ cá nhân.</small></div><span class="reference-chip">${escapeHTML(CONFIG.version || 'v1.6.3')}</span></div><div class="settings-row"><div><strong>Website chính thức</strong><small>Tham khảo thông báo và quy định do trường công bố.</small></div><a class="outline-button" href="https://tdtu.edu.vn/" target="_blank" rel="noopener noreferrer">Mở ↗</a></div></div><div class="settings-notice">Dữ liệu được lưu cục bộ trong trình duyệt và có thể mất khi xóa dữ liệu website, đổi trình duyệt hoặc thiết bị. Hãy xuất file sao lưu định kỳ. Không nhập mật khẩu hoặc thông tin nhạy cảm vào ứng dụng.</div><div class="settings-row" style="margin-top:12px"><div><strong>Xóa toàn bộ dữ liệu trên thiết bị</strong><small>Thao tác này không thể hoàn tác nếu bạn chưa có file sao lưu.</small></div><button class="dialog-danger" id="settingsClear">Xóa dữ liệu</button></div>`;
+    const content = `<div class="settings-group"><h3>DỮ LIỆU CÁ NHÂN</h3><div class="settings-row"><div><strong>Xuất dữ liệu</strong><small>Tạo file JSON gồm học kỳ, điểm, lịch, nội dung và lịch sử xóa.</small></div><button class="outline-button" id="settingsExport">Xuất file</button></div><div class="settings-row"><div><strong>Nhập dữ liệu</strong><small>Khôi phục từ file JSON đã xuất trước đó.</small></div><button class="outline-button" id="settingsImport">Chọn file</button><input id="importFileInput" type="file" accept="application/json,.json" hidden></div><div class="settings-row"><div><strong>Lịch sử đã xóa</strong><small>Khôi phục mục đã xóa trước đây.</small></div><button class="outline-button" id="settingsTrash">Mở lịch sử</button></div></div><div class="settings-group"><h3>NGUỒN SOCIAL & HOẠT ĐỘNG ĐRL</h3><div class="settings-row"><div><strong>Quản lý nguồn Facebook</strong><small>Đăng ký Fanpage và Group. Fanpage có thể tự thu thập qua Meta Graph API khi đã cấp quyền; Group được lưu để theo dõi thủ công.</small></div><button class="outline-button" id="settingsSocialSources">Quản lý nguồn</button></div><div class="settings-row"><div><strong>Phân tích hoạt động bằng AI</strong><small>Phân loại bài đăng, trích xuất ngày, hạn đăng ký, địa điểm và đưa kết quả vào hàng chờ kiểm duyệt.</small></div><button class="outline-button" id="settingsActivityIntel">Mở phân tích</button></div></div><div class="settings-group"><h3>GÓP Ý & PHẢN HỒI</h3><div class="settings-row"><div><strong>Gửi góp ý cho người phát triển</strong><small>Góp ý sẽ được lưu trong file dữ liệu của bạn; trang này chưa có máy chủ nhận góp ý.</small></div><button class="outline-button" id="settingsFeedback">Viết góp ý</button></div></div><div class="settings-group"><h3>THÔNG TIN ỨNG DỤNG</h3><div class="settings-row"><div><strong>TDTU HUB · Bản cộng đồng</strong><small>Không phải sản phẩm chính thức của TDTU. Tin công khai được tải từ máy chủ; điểm, lịch và dữ liệu cá nhân chỉ lưu trên thiết bị, chưa có đăng nhập hoặc đồng bộ cá nhân.</small></div><span class="reference-chip">${escapeHTML(CONFIG.version || 'v1.6.4')}</span></div><div class="settings-row"><div><strong>Website chính thức</strong><small>Tham khảo thông báo và quy định do trường công bố.</small></div><a class="outline-button" href="https://tdtu.edu.vn/" target="_blank" rel="noopener noreferrer">Mở ↗</a></div></div><div class="settings-notice">Dữ liệu được lưu cục bộ trong trình duyệt và có thể mất khi xóa dữ liệu website, đổi trình duyệt hoặc thiết bị. Hãy xuất file sao lưu định kỳ. Không nhập mật khẩu hoặc thông tin nhạy cảm vào ứng dụng.</div><div class="settings-row" style="margin-top:12px"><div><strong>Xóa toàn bộ dữ liệu trên thiết bị</strong><small>Thao tác này không thể hoàn tác nếu bạn chưa có file sao lưu.</small></div><button class="dialog-danger" id="settingsClear">Xóa dữ liệu</button></div>`;
     showDialog('Dữ liệu & cài đặt', 'TÙY CHỌN ỨNG DỤNG', content, 'Đóng', () => dialog.close());
     $('#dialogSubmit').textContent = 'Đóng';
     $('#settingsExport').addEventListener('click', exportData);
@@ -872,18 +873,127 @@
 
 
 
-  async function requestSocialApi(method, token, payload = null, id = '') {
+  async function checkAdminSession() {
+    const response = await fetch('/api/admin/session', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    adminSessionAuthenticated = Boolean(response.ok && data.ok && data.authenticated);
+    return adminSessionAuthenticated;
+  }
+
+  async function createAdminSession(token) {
+    const response = await fetch('/api/admin/session', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+      cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok || !data.authenticated) throw new Error(data.error || `Máy chủ trả về HTTP ${response.status}.`);
+    adminSessionAuthenticated = true;
+    return data;
+  }
+
+  async function destroyAdminSession() {
+    const response = await fetch('/api/admin/session', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || `Máy chủ trả về HTTP ${response.status}.`);
+    adminSessionAuthenticated = false;
+  }
+
+  function mountAdminSessionPanel(panelId, controlsId, onLogin, submitButtonId = '') {
+    const panel = $(`#${panelId}`);
+    const controls = $(`#${controlsId}`);
+    if (!panel || !controls) return;
+    const tokenInputId = `${panelId}Token`;
+    const loginButtonId = `${panelId}Login`;
+    const logoutButtonId = `${panelId}Logout`;
+    const footerButton = submitButtonId ? $(`#${submitButtonId}`) : null;
+
+    function render(message = '') {
+      controls.hidden = !adminSessionAuthenticated;
+      if (footerButton) footerButton.hidden = !adminSessionAuthenticated;
+      if (adminSessionAuthenticated) {
+        panel.innerHTML = `<div class="admin-session-state"><span><strong>Đã đăng nhập quản trị</strong><small>Phiên bảo mật tự hết hạn sau 8 giờ. Admin Token không được lưu trong trình duyệt.</small></span><button type="button" class="outline-button" id="${logoutButtonId}">Đăng xuất</button></div>`;
+      } else {
+        panel.innerHTML = `<div class="settings-notice">${message ? `${escapeHTML(message)}<br>` : ''}Nhập Admin Token đã cấu hình trong Vercel để đăng nhập. Máy chủ sẽ tạo cookie HttpOnly; token không được lưu trong localStorage hay gửi kèm các thao tác tiếp theo.</div><div class="admin-session-login"><div class="form-field"><label for="${tokenInputId}">TDTU HUB Admin Token</label><input id="${tokenInputId}" type="password" autocomplete="current-password" spellcheck="false" placeholder="Dán token quản trị lần đầu"></div><button type="button" class="primary-button" id="${loginButtonId}">Đăng nhập quản trị</button></div>`;
+      }
+    }
+
+    panel.addEventListener('click', async event => {
+      const loginButton = event.target.closest(`#${loginButtonId}`);
+      const logoutButton = event.target.closest(`#${logoutButtonId}`);
+      if (loginButton) {
+        const token = $(`#${tokenInputId}`)?.value.trim() || '';
+        if (token.length < 32) return toast('Admin Token phải có tối thiểu 32 ký tự.', true);
+        loginButton.disabled = true;
+        loginButton.textContent = 'Đang xác thực…';
+        try {
+          await createAdminSession(token);
+          render();
+          toast('Đăng nhập quản trị thành công.');
+          if (typeof onLogin === 'function') {
+            try { await onLogin(); }
+            catch (error) { toast(`Đã đăng nhập nhưng chưa tải được dữ liệu: ${error.message}`, true); }
+          }
+        } catch (error) {
+          adminSessionAuthenticated = false;
+          render(error.message || 'Không thể đăng nhập.');
+          toast(error.message, true);
+        }
+      } else if (logoutButton) {
+        logoutButton.disabled = true;
+        try {
+          await destroyAdminSession();
+          render();
+          toast('Đã đăng xuất quản trị.');
+        } catch (error) {
+          toast(error.message, true);
+          logoutButton.disabled = false;
+        }
+      }
+    });
+
+    activeAdminSessionRenderer = message => render(message || 'Phiên quản trị đã hết hạn. Hãy đăng nhập lại.');
+    render();
+    checkAdminSession().then(async authenticated => {
+      render();
+      if (authenticated && typeof onLogin === 'function') {
+        try { await onLogin(); } catch (error) { toast(`Đã có phiên quản trị nhưng chưa tải được dữ liệu: ${error.message}`, true); }
+      }
+    }).catch(() => render('Không thể kiểm tra phiên đăng nhập. Hãy thử tải lại trang.'));
+  }
+
+  function handleAdminUnauthorized(response) {
+    if (response.status === 401) {
+      adminSessionAuthenticated = false;
+      if (typeof activeAdminSessionRenderer === 'function') activeAdminSessionRenderer('Phiên quản trị đã hết hạn. Hãy đăng nhập lại.');
+    }
+  }
+
+  async function requestSocialApi(method, payload = null, id = '') {
     const url = id ? `/api/social/sources?id=${encodeURIComponent(id)}` : '/api/social/sources';
     const response = await fetch(url, {
       method,
+      credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
-        'X-TDTU-ADMIN-TOKEN': token,
         ...(payload ? { 'Content-Type': 'application/json' } : {})
       },
       ...(payload ? { body: JSON.stringify(payload) } : {})
     });
     const data = await response.json().catch(() => ({}));
+    handleAdminUnauthorized(response);
     if (!response.ok || !data.ok) {
       const rowErrors = Array.isArray(data.errors) ? data.errors.map(item => `Dòng ${item.row}: ${item.error}`).join('\n') : '';
       throw new Error([data.error || `Máy chủ trả về HTTP ${response.status}.`, rowErrors].filter(Boolean).join('\n'));
@@ -902,24 +1012,22 @@
       const mode = source.source_type === 'group' || source.collect_mode !== 'meta_graph'
         ? 'Theo dõi thủ công · chưa tự thu thập'
         : 'Tự động qua Meta Graph API';
-      const lastRun = source.last_fetched_at ? `Lần kiểm tra: ${escapeHTML(formatDate(isoDateInVietnam(source.last_fetched_at)))}` : 'Chưa chạy lần nào';
-      const error = source.last_error ? `<small class="social-source-error">${escapeHTML(source.last_error)}</small>` : '';
-      return `<article class="social-source-item"><div class="social-source-heading"><div><strong>${escapeHTML(source.name)}</strong><small>${source.source_type === 'group' ? 'GROUP' : 'FANPAGE'} · ${source.active ? 'ĐANG BẬT' : 'ĐÃ TẮT'}</small></div><span class="social-source-state ${source.active ? 'active' : ''}">${source.active ? 'Đang theo dõi' : 'Tạm dừng'}</span></div><a href="${escapeHTML(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">Mở nguồn Facebook ↗</a><small>${escapeHTML(mode)} · ${lastRun}</small>${error}<div class="social-source-actions"><button type="button" class="outline-button" data-social-source-action="toggle" data-social-id="${escapeHTML(source.id)}" data-social-active="${source.active ? 'false' : 'true'}">${source.active ? 'Tạm dừng' : 'Bật lại'}</button><button type="button" class="outline-button" data-social-source-action="delete" data-social-id="${escapeHTML(source.id)}">Xóa nguồn</button></div></article>`;
+      const lastRun = source.last_fetched_at ? `Lần thử gần nhất: ${escapeHTML(formatDate(isoDateInVietnam(source.last_fetched_at)))}` : 'Chưa chạy lần nào';
+      const lastSuccess = source.last_success_at ? ` · Thành công: ${escapeHTML(formatDate(isoDateInVietnam(source.last_success_at)))}` : '';
+      const error = source.last_error ? `<small class="social-source-error">Lỗi gần nhất: ${escapeHTML(source.last_error)}</small>` : '';
+      return `<article class="social-source-item"><div class="social-source-heading"><div><strong>${escapeHTML(source.name)}</strong><small>${source.source_type === 'group' ? 'GROUP' : 'FANPAGE'} · ${source.active ? 'ĐANG BẬT' : 'ĐÃ TẮT'}</small></div><span class="social-source-state ${source.active ? 'active' : ''}">${source.active ? 'Đang theo dõi' : 'Tạm dừng'}</span></div><a href="${escapeHTML(safeURL(source.url))}" target="_blank" rel="noopener noreferrer">Mở nguồn Facebook ↗</a><small>${escapeHTML(mode)} · ${lastRun}${lastSuccess}</small>${error}<div class="social-source-actions"><button type="button" class="outline-button" data-social-source-action="toggle" data-social-id="${escapeHTML(source.id)}" data-social-active="${source.active ? 'false' : 'true'}">${source.active ? 'Tạm dừng' : 'Bật lại'}</button><button type="button" class="outline-button" data-social-source-action="delete" data-social-id="${escapeHTML(source.id)}">Xóa nguồn</button></div></article>`;
     }).join('');
   }
 
-  async function loadSocialSourcesList(token = '') {
-    const chosenToken = token || getFormValue('socialAdminToken') || socialAdminToken;
-    if (!chosenToken) {
-      const root = $('#socialSourcesList');
-      if (root) root.innerHTML = '<div class="empty-inline">Nhập Admin token rồi chọn “Tải danh sách”.</div>';
+  async function loadSocialSourcesList() {
+    const root = $('#socialSourcesList');
+    if (!adminSessionAuthenticated) {
+      if (root) root.innerHTML = '<div class="empty-inline">Đăng nhập quản trị để tải danh sách nguồn.</div>';
       return;
     }
-    socialAdminToken = chosenToken;
-    const root = $('#socialSourcesList');
     if (root) root.innerHTML = '<div class="empty-inline">Đang tải danh sách nguồn…</div>';
     try {
-      const data = await requestSocialApi('GET', chosenToken);
+      const data = await requestSocialApi('GET');
       renderSocialSourceList(Array.isArray(data.sources) ? data.sources : []);
     } catch (error) {
       if (root) root.innerHTML = `<div class="empty-inline">${escapeHTML(error.message)}</div>`;
@@ -927,17 +1035,18 @@
     }
   }
 
-  async function requestIntelligenceApi(method, token, payload = null) {
+  async function requestIntelligenceApi(method, payload = null) {
     const response = await fetch('/api/social/intelligence', {
       method,
+      credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
-        'X-TDTU-ADMIN-TOKEN': token,
         ...(payload ? { 'Content-Type': 'application/json' } : {})
       },
       ...(payload ? { body: JSON.stringify(payload) } : {})
     });
     const data = await response.json().catch(() => ({}));
+    handleAdminUnauthorized(response);
     if (!response.ok || !data.ok) throw new Error(data.error || `Máy chủ trả về HTTP ${response.status}.`);
     return data;
   }
@@ -946,7 +1055,7 @@
     const root = $('#activityIntelList');
     if (!root) return;
     if (!rows.length) {
-      root.innerHTML = '<div class="empty-inline">Chưa có bài Facebook được phân tích. Hãy chọn “Phân tích bài mới” sau khi đã thu thập Fanpage.</div>';
+      root.innerHTML = '<div class="empty-inline">Chưa có bài Facebook được phân tích. Hãy thu thập Fanpage rồi chọn “Phân tích bài mới”.</div>';
       return;
     }
     const typeLabels = { volunteer: 'Tình nguyện', academic: 'Học thuật', competition: 'Cuộc thi', sports: 'Thể thao', culture: 'Văn hóa', blood_donation: 'Hiến máu', club: 'CLB', event: 'Sự kiện', recruitment: 'Tuyển thành viên', other: 'Khác' };
@@ -964,52 +1073,93 @@
     }).join('');
   }
 
-  async function loadActivityIntelligence(token = '') {
-    const chosenToken = token || getFormValue('socialAdminToken') || socialAdminToken;
-    if (!chosenToken || chosenToken.length < 32) throw new Error('Nhập Admin token hợp lệ trước.');
-    socialAdminToken = chosenToken;
+  async function loadActivityIntelligence() {
+    if (!adminSessionAuthenticated) throw new Error('Hãy đăng nhập quản trị trước.');
     const root = $('#activityIntelList');
     if (root) root.innerHTML = '<div class="empty-inline">Đang tải kết quả phân tích…</div>';
-    const data = await requestIntelligenceApi('GET', chosenToken);
+    const data = await requestIntelligenceApi('GET');
     renderActivityIntelligenceList(Array.isArray(data.analyses) ? data.analyses : []);
     return data;
   }
 
+  async function analyzeNewActivities(button) {
+    if (!adminSessionAuthenticated) return toast('Hãy đăng nhập quản trị trước.', true);
+    button.disabled = true;
+    const oldText = button.textContent;
+    button.textContent = 'Đang phân tích…';
+    try {
+      const result = await requestIntelligenceApi('POST', { action: 'analyze' });
+      await loadActivityIntelligence();
+      toast(`Đã phân tích ${result.analyzed || 0} bài mới bằng ${Array.isArray(result.providersUsed) && result.providersUsed.length ? result.providersUsed.join(', ') : (result.provider || 'bộ quy tắc')}.`);
+    } catch (error) { toast(error.message, true); }
+    finally { button.disabled = false; button.textContent = oldText; }
+  }
+
   function openActivityIntelligenceDialog() {
     if (dialog.open) dialog.close();
-    const content = `<div class="settings-notice">Admin token chỉ lưu trong bộ nhớ tab, không ghi vào localStorage. Gemini/Groq API Key chỉ cấu hình tại Vercel; không nhập hoặc gửi API Key trong trang này. Nếu các provider AI chưa được cấu hình hoặc đều lỗi, hệ thống dùng bộ quy tắc dự phòng.</div><div class="form-grid" style="margin-top:14px">${field('Admin token', 'socialAdminToken', 'password', socialAdminToken, { full: true, required: true, placeholder: 'Nhập TDTU_HUB_ADMIN_TOKEN' })}<div class="form-field"><button type="button" class="outline-button full-button" id="activityIntelRefresh">Tải hàng chờ</button></div><div class="form-field"><button type="button" class="primary-button full-button" id="activityIntelAnalyze">Phân tích bài mới</button></div></div><div class="settings-group" style="margin-top:14px"><h3>HÀNG CHỜ KIỂM TRA HOẠT ĐỘNG</h3><p class="form-hint">AI trích xuất thông tin từ bài đăng Facebook đã thu thập. Quản trị viên cần kiểm tra bài gốc và chọn phù hợp/không phù hợp trước khi xem là nguồn nội dung đã được rà soát.</p><div id="activityIntelList" class="intel-queue-list"><div class="empty-inline">Nhập Admin token rồi tải hàng chờ.</div></div></div><div class="settings-notice">“Phù hợp” chỉ là đánh dấu biên tập của TDTU HUB. Không phải xác nhận của nhà trường, không tự sinh điểm và không đảm bảo hoạt động được công nhận ĐRL.</div>`;
+    const content = `<div id="activityAdminPanel" class="admin-session-panel"><div class="empty-inline">Đang kiểm tra phiên quản trị…</div></div><div id="activityAdminControls" hidden><div class="settings-notice">Groq/Gemini API Key chỉ cấu hình tại Vercel; không nhập API Key trên trang này. Nếu các provider AI chưa được cấu hình hoặc đều lỗi, hệ thống dùng bộ quy tắc dự phòng.</div><div class="form-grid" style="margin-top:14px"><div class="form-field"><button type="button" class="outline-button full-button" id="activityIntelRefresh">Tải hàng chờ</button></div><div class="form-field"><button type="button" class="primary-button full-button" id="activityIntelAnalyze">Phân tích bài mới</button></div></div><div class="settings-group" style="margin-top:14px"><h3>HÀNG CHỜ KIỂM TRA HOẠT ĐỘNG</h3><p class="form-hint">AI trích xuất thông tin từ bài đăng Facebook đã thu thập. Quản trị viên cần kiểm tra bài gốc và chọn phù hợp/không phù hợp trước khi xem là nguồn nội dung đã được rà soát.</p><div id="activityIntelList" class="intel-queue-list"><div class="empty-inline">Đang tải…</div></div></div></div><div class="settings-notice">“Phù hợp” chỉ là đánh dấu biên tập của TDTU HUB. Không phải xác nhận của nhà trường, không tự sinh điểm và không đảm bảo hoạt động được công nhận ĐRL.</div>`;
     showDialog('Phân tích hoạt động bằng AI', 'ACTIVITY INTELLIGENCE', content, '', null);
+    mountAdminSessionPanel('activityAdminPanel', 'activityAdminControls', () => loadActivityIntelligence());
     $('#activityIntelRefresh').addEventListener('click', async () => {
       try { await loadActivityIntelligence(); toast('Đã tải hàng chờ phân tích.'); }
       catch (error) { toast(error.message, true); }
     });
-    $('#activityIntelAnalyze').addEventListener('click', async event => {
-      const token = getFormValue('socialAdminToken');
-      if (token.length < 32) return toast('Nhập Admin token hợp lệ trước.', true);
-      const button = event.currentTarget;
-      button.disabled = true;
-      button.textContent = 'Đang phân tích…';
-      socialAdminToken = token;
-      try {
-        const result = await requestIntelligenceApi('POST', token, { action: 'analyze' });
-        await loadActivityIntelligence(token);
-        toast(`Đã phân tích ${result.analyzed || 0} bài mới.`);
-      } catch (error) { toast(error.message, true); }
-      finally { button.disabled = false; button.textContent = 'Phân tích bài mới'; }
-    });
+    $('#activityIntelAnalyze').addEventListener('click', event => analyzeNewActivities(event.currentTarget));
     $('#activityIntelList').addEventListener('click', async event => {
       const button = event.target.closest('[data-intel-action]');
       if (!button) return;
-      const token = getFormValue('socialAdminToken') || socialAdminToken;
-      if (!token) return toast('Thiếu Admin token.', true);
+      if (!adminSessionAuthenticated) return toast('Phiên quản trị đã hết hạn.', true);
       button.disabled = true;
       try {
-        await requestIntelligenceApi('PATCH', token, { id: button.dataset.intelId, review_status: button.dataset.intelAction });
-        await loadActivityIntelligence(token);
+        await requestIntelligenceApi('PATCH', { id: button.dataset.intelId, review_status: button.dataset.intelAction });
+        await loadActivityIntelligence();
         toast('Đã cập nhật trạng thái xem xét.');
       } catch (error) { toast(error.message, true); }
       finally { button.disabled = false; }
     });
+  }
+
+  function renderSocialCollectionResult(result) {
+    const root = $('#socialCollectStatus');
+    if (!root) return;
+    if (!result || result.configured === false) {
+      root.innerHTML = `<div class="settings-notice">${escapeHTML(result?.message || 'Facebook collector chưa được cấu hình. Kiểm tra META_GRAPH_ACCESS_TOKEN và META_GRAPH_API_VERSION trên Vercel.')}</div>`;
+      return;
+    }
+    const sourceRows = Array.isArray(result.sourceResults) ? result.sourceResults : [];
+    const summary = `<div class="collection-summary"><strong>${result.sourcesChecked || 0} Fanpage</strong><span>${result.postsRead || 0} bài đã đọc</span><span>${result.activityCandidates || 0} ứng viên</span><span>${result.sourceFailures || 0} lỗi</span><span>${Number(result.durationMs || 0)} ms</span></div>`;
+    const rows = sourceRows.length ? `<div class="collection-source-results">${sourceRows.map(source => `<article class="collection-source-result"><div><strong>${escapeHTML(source.name || 'Facebook Page')}</strong><span class="${source.status === 'success' ? 'success' : 'error'}">${source.status === 'success' ? 'Thành công' : 'Có lỗi'}</span></div><small>${Number(source.postsRead || 0)} bài đọc · ${Number(source.activityCandidates || 0)} ứng viên</small>${source.error ? `<small class="social-source-error">${escapeHTML(source.error)}</small>` : ''}</article>`).join('')}</div>` : '<div class="empty-inline">Không có Fanpage nào đang bật chế độ Meta Graph API.</div>';
+    root.innerHTML = `${summary}${rows}`;
+  }
+
+  async function collectFacebookNow(button) {
+    if (!adminSessionAuthenticated) return toast('Hãy đăng nhập quản trị trước.', true);
+    button.disabled = true;
+    const oldText = button.textContent;
+    button.textContent = 'Đang quét Facebook…';
+    const status = $('#socialCollectStatus');
+    if (status) status.innerHTML = '<div class="empty-inline">Đang kết nối Meta Graph API và thu thập bài đăng…</div>';
+    try {
+      const response = await fetch('/api/social/collect-now', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
+      });
+      const result = await response.json().catch(() => ({}));
+      handleAdminUnauthorized(response);
+      if (!response.ok || !result.ok) throw new Error(result.error || `Máy chủ trả về HTTP ${response.status}.`);
+      renderSocialCollectionResult(result);
+      await loadSocialSourcesList();
+      if (result.configured === false) toast(result.message || 'Facebook collector chưa được cấu hình.', true);
+      else toast(`Quét xong: ${result.postsRead || 0} bài đọc, ${result.activityCandidates || 0} ứng viên hoạt động.`);
+    } catch (error) {
+      if (status) status.innerHTML = `<div class="settings-notice">${escapeHTML(error.message)}</div>`;
+      toast(error.message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = oldText;
+    }
   }
 
   function openSocialSourcesDialog() {
@@ -1032,21 +1182,19 @@
       const encoded = encodeURIComponent(query);
       return `<article class="social-discovery-card"><strong>${escapeHTML(label)}</strong><small>${escapeHTML(query)}</small><div class="social-discovery-links"><a href="https://www.facebook.com/search/pages/?q=${encoded}" target="_blank" rel="noopener noreferrer">Trang ↗</a><a href="https://www.facebook.com/search/groups/?q=${encoded}" target="_blank" rel="noopener noreferrer">Nhóm ↗</a><a href="https://www.facebook.com/search/posts/?q=${encoded}" target="_blank" rel="noopener noreferrer">Bài viết ↗</a></div></article>`;
     }).join('');
-    const content = `<div class="settings-notice">Admin token chỉ được giữ trong bộ nhớ của tab hiện tại, không lưu vào localStorage. Token được đặt ở Vercel bằng biến <strong>TDTU_HUB_ADMIN_TOKEN</strong>. Không gửi token cho người khác.</div><div class="form-grid" style="margin-top:14px">${field('Admin token', 'socialAdminToken', 'password', socialAdminToken, { full: true, required: true, placeholder: 'Nhập TDTU_HUB_ADMIN_TOKEN' })}<div class="form-field full"><button type="button" class="outline-button full-button" id="socialLoadSources">Tải danh sách nguồn đã lưu</button></div></div><div class="settings-group" style="margin-top:14px"><h3>KHÁM PHÁ NGUỒN FACEBOOK TDTU</h3><p class="form-hint">Mở các truy vấn tìm kiếm trên Facebook để rà Page, Group công khai và bài đăng. Đây là công cụ hỗ trợ tìm nguồn, không phải trình quét tự động: Facebook quyết định kết quả hiển thị và có thể yêu cầu đăng nhập.</p><div class="social-discovery-grid">${discoveryCards}</div></div><div class="settings-group"><h3>NHẬP HÀNG LOẠT NGUỒN ĐÃ TÌM ĐƯỢC</h3><div class="form-grid">${field('Chế độ cho Fanpage', 'socialBulkMode', 'select', 'manual', { full: true, options: [{ value: 'manual', label: 'Lưu thủ công trước (khuyến nghị)' }, { value: 'meta_graph', label: 'Tự động qua Meta Graph API (chỉ khi đã có quyền)' }] })}${field('Danh sách nguồn', 'socialBulkInput', 'textarea', '', { full: true, placeholder: 'Mỗi dòng một nguồn:\nTên nguồn | https://www.facebook.com/... | page\nTên Group | https://www.facebook.com/groups/... | group\nHoặc chỉ dán URL Facebook trên mỗi dòng', hint: 'Hỗ trợ tối đa 100 dòng. Có thể dán từ Excel/Google Sheets dạng tab hoặc dùng dấu |. Tự bỏ trùng URL trong một lần nhập.' })}<div class="form-field full"><button type="button" class="outline-button full-button" id="socialBulkImport">Kiểm tra và nhập danh sách</button></div></div><p class="form-hint">Nếu chọn Meta Graph API, chỉ chọn Fanpage mà Meta App/token của bạn thực sự có quyền đọc. Group luôn lưu ở chế độ thủ công; không scrape nhóm riêng tư hoặc vượt đăng nhập.</p></div><div class="settings-group"><h3>THÊM MỘT NGUỒN</h3><div class="form-grid">${field('Loại nguồn', 'socialSourceType', 'select', 'page', { options: [{ value: 'page', label: 'Fanpage' }, { value: 'group', label: 'Group công khai' }] })}${field('Tên nguồn', 'socialSourceName', 'text', '', { required: true, placeholder: 'Tên đơn vị / Fanpage' })}${field('Đường dẫn Facebook', 'socialSourceUrl', 'url', '', { full: true, required: true, placeholder: 'https://www.facebook.com/...' })}${field('Page ID / username', 'socialExternalId', 'text', '', { full: true, placeholder: 'Có thể để trống nếu URL chứa username hoặc Page ID', hint: 'Dùng cho Fanpage. Group không hỗ trợ tự thu thập qua luồng này.' })}${field('Cách thu thập', 'socialCollectMode', 'select', 'meta_graph', { full: true, options: [{ value: 'meta_graph', label: 'Meta Graph API · tự động (Fanpage đã cấp quyền)' }, { value: 'manual', label: 'Thủ công · chỉ lưu nguồn' }] })}</div><p class="form-hint">Group luôn được chuyển sang chế độ thủ công. Không thu thập nội dung nhóm riêng tư, không vượt qua đăng nhập hoặc quyền truy cập.</p></div><div class="settings-group"><h3>DANH SÁCH NGUỒN ĐÃ LƯU</h3><div id="socialSourcesList" class="social-source-list"><div class="empty-inline">Nhập Admin token rồi chọn “Tải danh sách”.</div></div></div><div class="settings-notice">Để bật tự động cho Fanpage, cần thêm <strong>META_GRAPH_ACCESS_TOKEN</strong> và <strong>META_GRAPH_API_VERSION</strong> vào Vercel. Token phải thuộc ứng dụng Meta có quyền đọc các Page đó. Bài đăng được lọc bằng từ khóa nên chỉ là ứng viên ĐRL, không phải xác nhận điểm chính thức.</div>`;
+    const content = `<div id="socialAdminPanel" class="admin-session-panel"><div class="empty-inline">Đang kiểm tra phiên quản trị…</div></div><div class="settings-group" style="margin-top:14px"><h3>KHÁM PHÁ NGUỒN FACEBOOK TDTU</h3><p class="form-hint">Mở các truy vấn tìm kiếm trên Facebook để rà Page, Group công khai và bài đăng. Đây là công cụ hỗ trợ tìm nguồn, không phải trình quét tự động.</p><div class="social-discovery-grid">${discoveryCards}</div></div><div id="socialAdminControls" class="admin-controls" hidden><div class="settings-group"><h3>QUÉT FACEBOOK NGAY</h3><p class="form-hint">Quét các Fanpage đang bật chế độ Meta Graph API. Mỗi lượt xử lý tối đa theo META_SOCIAL_MAX_SOURCES và hiển thị lỗi riêng cho từng nguồn.</p><button type="button" class="primary-button full-button" id="socialCollectNow">Quét Facebook ngay</button><div id="socialCollectStatus" class="collection-status" aria-live="polite"></div></div><div class="settings-group"><h3>NHẬP HÀNG LOẠT NGUỒN ĐÃ TÌM ĐƯỢC</h3><div class="form-grid">${field('Chế độ cho Fanpage', 'socialBulkMode', 'select', 'manual', { full: true, options: [{ value: 'manual', label: 'Lưu thủ công trước (khuyến nghị)' }, { value: 'meta_graph', label: 'Tự động qua Meta Graph API (chỉ khi đã có quyền)' }] })}${field('Danh sách nguồn', 'socialBulkInput', 'textarea', '', { full: true, placeholder: 'Mỗi dòng một nguồn:\nTên nguồn | https://www.facebook.com/... | page\nTên Group | https://www.facebook.com/groups/... | group\nHoặc chỉ dán URL Facebook trên mỗi dòng', hint: 'Hỗ trợ tối đa 100 dòng. Có thể dán từ Excel/Google Sheets dạng tab hoặc dùng dấu |. Tự bỏ trùng URL trong một lần nhập.' })}<div class="form-field full"><button type="button" class="outline-button full-button" id="socialBulkImport">Kiểm tra và nhập danh sách</button></div></div><p class="form-hint">Nếu chọn Meta Graph API, chỉ chọn Fanpage mà Meta App/token của bạn thực sự có quyền đọc. Group luôn lưu ở chế độ thủ công.</p></div><div class="settings-group"><h3>THÊM MỘT NGUỒN</h3><div class="form-grid">${field('Loại nguồn', 'socialSourceType', 'select', 'page', { options: [{ value: 'page', label: 'Fanpage' }, { value: 'group', label: 'Group công khai' }] })}${field('Tên nguồn', 'socialSourceName', 'text', '', { required: true, placeholder: 'Tên đơn vị / Fanpage' })}${field('Đường dẫn Facebook', 'socialSourceUrl', 'url', '', { full: true, required: true, placeholder: 'https://www.facebook.com/...' })}${field('Page ID / username', 'socialExternalId', 'text', '', { full: true, placeholder: 'Page ID thực tế hoặc username được Graph API nhận diện', hint: 'Dùng cho Fanpage. Group không hỗ trợ tự thu thập qua luồng này.' })}${field('Cách thu thập', 'socialCollectMode', 'select', 'meta_graph', { full: true, options: [{ value: 'meta_graph', label: 'Meta Graph API · tự động (Fanpage đã cấp quyền)' }, { value: 'manual', label: 'Thủ công · chỉ lưu nguồn' }] })}</div><p class="form-hint">Group luôn được chuyển sang chế độ thủ công; không thu thập nội dung nhóm riêng tư hoặc vượt quyền truy cập.</p></div><div class="settings-group"><h3>DANH SÁCH NGUỒN ĐÃ LƯU</h3><div class="form-field"><button type="button" class="outline-button" id="socialLoadSources">Tải danh sách nguồn đã lưu</button></div><div id="socialSourcesList" class="social-source-list"><div class="empty-inline">Đang tải…</div></div></div><div class="settings-notice">Để bật tự động cho Fanpage, cần cấu hình META_GRAPH_ACCESS_TOKEN và META_GRAPH_API_VERSION trên Vercel. Token phải thuộc ứng dụng Meta có quyền đọc các Page đó. Bài đăng được lọc bằng từ khóa nên chỉ là ứng viên ĐRL.</div></div>`;
     showDialog('Quản lý nguồn Facebook', 'SOCIAL SOURCE DISCOVERY', content, 'Thêm nguồn', async () => {
-      const token = getFormValue('socialAdminToken');
+      if (!adminSessionAuthenticated) return toast('Hãy đăng nhập quản trị trước.', true);
       const sourceType = getFormValue('socialSourceType');
       const name = getFormValue('socialSourceName');
       const url = getFormValue('socialSourceUrl');
       const externalId = getFormValue('socialExternalId');
       const collectMode = sourceType === 'group' ? 'manual' : getFormValue('socialCollectMode');
-      if (!token || token.length < 32) return toast('Admin token phải có tối thiểu 32 ký tự.', true);
       if (!name || !safeURL(url)) return toast('Vui lòng nhập tên và URL Facebook hợp lệ.', true);
-      socialAdminToken = token;
       const submit = $('#dialogSubmit');
       submit.disabled = true;
       try {
-        await requestSocialApi('POST', token, {
+        await requestSocialApi('POST', {
           source_type: sourceType,
           name,
           url,
@@ -1057,7 +1205,7 @@
         $('#field-socialSourceName').value = '';
         $('#field-socialSourceUrl').value = '';
         $('#field-socialExternalId').value = '';
-        await loadSocialSourcesList(token);
+        await loadSocialSourcesList();
         toast(sourceType === 'group' ? 'Đã lưu Group ở chế độ theo dõi thủ công.' : 'Đã thêm Fanpage. Tự động thu thập cần Meta API được cấu hình.');
       } catch (error) {
         toast(error.message, true);
@@ -1066,11 +1214,10 @@
       }
     });
     $('#dialogSubmit').textContent = 'Thêm nguồn';
+    mountAdminSessionPanel('socialAdminPanel', 'socialAdminControls', () => loadSocialSourcesList(), 'dialogSubmit');
+    $('#socialCollectNow').addEventListener('click', event => collectFacebookNow(event.currentTarget));
     $('#socialLoadSources').addEventListener('click', async () => {
-      const token = getFormValue('socialAdminToken');
-      if (token.length < 32) return toast('Admin token phải có tối thiểu 32 ký tự.', true);
-      socialAdminToken = token;
-      try { await loadSocialSourcesList(token); toast('Đã tải danh sách nguồn.'); }
+      try { await loadSocialSourcesList(); toast('Đã tải danh sách nguồn.'); }
       catch (error) { toast(error.message, true); }
     });
     $('#field-socialSourceType').addEventListener('change', () => {
@@ -1080,8 +1227,7 @@
       $('#field-socialExternalId').disabled = isGroup;
     });
     $('#socialBulkImport').addEventListener('click', async () => {
-      const token = getFormValue('socialAdminToken');
-      if (token.length < 32) return toast('Nhập Admin token hợp lệ trước khi nhập danh sách.', true);
+      if (!adminSessionAuthenticated) return toast('Hãy đăng nhập quản trị trước.', true);
       const raw = $('#field-socialBulkInput').value;
       const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (!lines.length) return toast('Hãy dán ít nhất một URL Facebook.', true);
@@ -1113,11 +1259,10 @@
       const button = $('#socialBulkImport');
       button.disabled = true;
       button.textContent = 'Đang kiểm tra và nhập…';
-      socialAdminToken = token;
       try {
-        const result = await requestSocialApi('POST', token, { sources });
+        const result = await requestSocialApi('POST', { sources });
         $('#field-socialBulkInput').value = '';
-        await loadSocialSourcesList(token);
+        await loadSocialSourcesList();
         const skipped = Math.max(0, Number(result.skippedDuplicates) || 0);
         toast(`Đã lưu ${result.inserted || 0} nguồn mới; bỏ qua ${skipped} nguồn trùng.`);
       } catch (error) {
@@ -1130,25 +1275,23 @@
     $('#socialSourcesList').addEventListener('click', async event => {
       const button = event.target.closest('[data-social-source-action]');
       if (!button) return;
-      const token = getFormValue('socialAdminToken') || socialAdminToken;
-      if (!token) return toast('Thiếu Admin token.', true);
+      if (!adminSessionAuthenticated) return toast('Phiên quản trị đã hết hạn.', true);
       const action = button.dataset.socialSourceAction;
       const id = button.dataset.socialId;
       button.disabled = true;
       try {
         if (action === 'toggle') {
-          await requestSocialApi('PATCH', token, { id, active: button.dataset.socialActive === 'true' });
+          await requestSocialApi('PATCH', { id, active: button.dataset.socialActive === 'true' });
         } else if (action === 'delete') {
           if (!confirm('Xóa nguồn Facebook này khỏi danh sách theo dõi?')) return;
-          await requestSocialApi('DELETE', token, { id });
+          await requestSocialApi('DELETE', { id }, id);
         }
-        await loadSocialSourcesList(token);
+        await loadSocialSourcesList();
         toast(action === 'delete' ? 'Đã xóa nguồn.' : 'Đã cập nhật trạng thái nguồn.');
       } catch (error) {
         toast(error.message, true);
       } finally { button.disabled = false; }
     });
-    if (socialAdminToken) loadSocialSourcesList(socialAdminToken).catch(() => {});
   }
 
   function openFeedbackDialog() {

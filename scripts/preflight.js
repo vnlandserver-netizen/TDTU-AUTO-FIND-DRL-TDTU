@@ -25,7 +25,7 @@ function loadDotEnv(file = path.join(root, '.env')) {
 loadDotEnv();
 const requiredFiles = [
   'index.html', 'app.js', 'data.js', 'styles.css', 'api/news.js',
-  'api/cron/collect.js', 'api/cron/social-collect.js', 'api/cron/analyze-activities.js', 'api/cron/status.js', 'api/social/sources.js', 'api/social/intelligence.js', 'api/_lib/news.js', 'api/_lib/social.js', 'api/_lib/activity-intelligence.js', 'api/_lib/activity-analysis-service.js', 'supabase/migrations/20261231_activity_intelligence.sql',
+  'api/cron/collect.js', 'api/cron/social-collect.js', 'api/cron/analyze-activities.js', 'api/cron/status.js', 'api/social/sources.js', 'api/social/intelligence.js', 'api/admin/session.js', 'api/social/collect-now.js', 'api/_lib/admin-auth.js', 'api/_lib/news.js', 'api/_lib/social.js', 'api/_lib/activity-intelligence.js', 'api/_lib/activity-analysis-service.js', 'supabase/migrations/20261231_activity_intelligence.sql',
   'supabase/schema.sql', 'supabase/migrations/20261231_groq_ai_provider.sql', 'supabase/migrations/20261231_activity_reanalysis.sql', '.github/workflows/news-collector.yml', '.github/workflows/ci.yml',
   'scripts/verify-connection.js'
 ];
@@ -36,7 +36,7 @@ if (Number(process.versions.node.split('.')[0]) < 20) failures.push('Node.js 20 
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(root, file))) failures.push(`Thiếu tệp: ${file}`);
 }
-if (packageJson.version !== '1.6.3') failures.push('Phiên bản package.json không phải 1.6.3.');
+if (packageJson.version !== '1.6.4') failures.push('Phiên bản package.json không phải 1.6.4.');
 if (!String(manifest.name || '').includes('TDTU HUB') || !Array.isArray(manifest.icons) || !manifest.icons.length) {
   failures.push('PWA manifest không hợp lệ hoặc thiếu icon.');
 } else {
@@ -70,7 +70,7 @@ if (env.SUPABASE_URL) {
 if (env.CRON_SECRET && env.CRON_SECRET.length < 32) failures.push('CRON_SECRET phải có ít nhất 32 ký tự.');
 if (env.TDTU_HUB_ADMIN_TOKEN && env.TDTU_HUB_ADMIN_TOKEN.length < 32) failures.push('TDTU_HUB_ADMIN_TOKEN phải có ít nhất 32 ký tự.');
 if (env.META_GRAPH_API_VERSION && !/^v\d+\.\d+$/.test(env.META_GRAPH_API_VERSION)) failures.push('META_GRAPH_API_VERSION phải có dạng vXX.X, ví dụ phiên bản còn được Meta hỗ trợ.');
-if (!env.TDTU_HUB_ADMIN_TOKEN) warnings.push('Chưa có TDTU_HUB_ADMIN_TOKEN: màn hình quản lý nguồn Facebook sẽ từ chối thao tác quản trị.');
+if (!env.TDTU_HUB_ADMIN_TOKEN) warnings.push('Chưa có TDTU_HUB_ADMIN_TOKEN: đăng nhập quản trị sẽ không hoạt động.');
 if (!env.META_GRAPH_ACCESS_TOKEN || !env.META_GRAPH_API_VERSION) warnings.push('Chưa cấu hình Meta Graph API: Fanpage được lưu nhưng chưa tự thu thập. Group luôn ở chế độ thủ công.');
 const aiProvider = String(env.AI_PROVIDER || 'auto').trim().toLowerCase();
 if (!['auto', 'groq', 'gemini'].includes(aiProvider)) failures.push('AI_PROVIDER chỉ nhận auto, groq hoặc gemini.');

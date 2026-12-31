@@ -52,3 +52,28 @@
 .intel-evidence q{font-size:8px;color:var(--ink);line-height:1.5}
 .intel-queue-links{display:flex;gap:12px;flex-wrap:wrap}
 @media(max-width:650px){.intel-facts{grid-template-columns:1fr 1fr}.intel-queue-top{align-items:flex-start;flex-direction:column}}
+
+/* v1.6.4 admin session and manual social collection */
+.admin-session-panel { margin: 0 0 14px; }
+.admin-session-login { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-top: 10px; }
+.admin-session-login .form-field { min-width: 0; }
+.admin-session-login input { width: 100%; }
+.admin-session-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft, var(--surface)); }
+.admin-session-state strong, .admin-session-state small { display: block; }
+.admin-session-state small { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.admin-controls[hidden] { display: none !important; }
+.collection-status { display: grid; gap: 10px; margin-top: 12px; }
+.collection-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.collection-summary > * { padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; }
+.collection-summary strong { color: var(--text); }
+.collection-source-results { display: grid; gap: 8px; }
+.collection-source-result { padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.collection-source-result > div { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.collection-source-result > div span { font-size: 11px; font-weight: 700; }
+.collection-source-result .success { color: #16834a; }
+.collection-source-result .error { color: #c2413b; }
+.collection-source-result small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+@media (max-width: 560px) {
+  .admin-session-login { grid-template-columns: 1fr; }
+  .admin-session-state { align-items: flex-start; flex-direction: column; }
+}

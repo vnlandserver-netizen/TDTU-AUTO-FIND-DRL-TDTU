@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { normalizeSocialSource, derivePageIdentifier, isPotentialDrlActivity, toActivityRows } = require('../api/_lib/social');
 const sourcesHandler = require('../api/social/sources');
 const collectHandler = require('../api/cron/social-collect');
+const { COOKIE_NAME, createSessionToken } = require('../api/_lib/admin-auth');
 
 function recorder() {
   return { statusCode: 200, headers: {}, status(code) { this.statusCode = code; return this; }, setHeader(key, value) { this.headers[key] = value; }, json(value) { this.body = value; return this; } };
@@ -66,6 +67,10 @@ function recorder() {
     assert.equal(adminRequest.url.pathname, '/rest/v1/tdtu_social_sources');
     assert.equal(adminRequest.options.headers.apikey, 'sb_secret_test_key');
     assert.equal(adminRequest.options.headers.Authorization, undefined);
+
+    const cookieListed = recorder();
+    await sourcesHandler({ method: 'GET', headers: { cookie: `${COOKIE_NAME}=${encodeURIComponent(createSessionToken(process.env.TDTU_HUB_ADMIN_TOKEN))}` } }, cookieListed);
+    assert.equal(cookieListed.statusCode, 200, 'Admin APIs must accept the signed HttpOnly session cookie.');
 
     let inserted;
     global.fetch = async (url, options) => {
@@ -170,6 +175,10 @@ function recorder() {
     assert.equal(collected.body.activityCandidates, 1);
     assert.equal(collected.body.saved, 1);
     assert.equal(collected.body.skippedNonActivity, 1);
+    assert.equal(collected.body.sourceResults.length, 1);
+    assert.equal(collected.body.sourceResults[0].status, 'success');
+    assert.equal(collected.body.sourceResults[0].postsRead, 2);
+    assert.equal(collected.body.sourceResults[0].activityCandidates, 1);
     assert.equal(fetchCalls.filter(call => call.target.hostname === 'graph.facebook.com').length, 1);
 
     // Failed Meta fetches must not advance last_fetched_at, otherwise older posts can be skipped.

@@ -57,7 +57,7 @@ async function fetchMetaPage(source, token, version) {
   try {
     const response = await fetch(endpoint, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'TDTU-HUB-SocialCollector/1.6.3' }
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, 'User-Agent': 'TDTU-HUB-SocialCollector/1.6.4' }
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || body.error) {
@@ -158,7 +158,7 @@ module.exports = async function handler(req, res) {
       if (check.ok && !persistenceError) {
         try {
           await updateSource(check.source.id, { last_fetched_at: now, last_success_at: now, last_error: null });
-          return true;
+          return { statusUpdated: true, error: '' };
         } catch (error) {
           lastError = String(error.message || 'Could not update source status').slice(0, 300);
         }
@@ -166,13 +166,26 @@ module.exports = async function handler(req, res) {
       try {
         // Preserve last_fetched_at on failures so the next attempt retries the same overlap window.
         await updateSource(check.source.id, { last_error: lastError || 'Chưa lưu được bài đăng.' });
-        return true;
+        return { statusUpdated: true, error: lastError || 'Chưa lưu được bài đăng.' };
       } catch (error) {
-        console.warn('[cron/social-collect] source status update failed:', error.message);
-        return false;
+        const detail = String(error.message || 'Could not update source status').slice(0, 300);
+        console.warn('[cron/social-collect] source status update failed:', detail);
+        return { statusUpdated: false, error: lastError || detail };
       }
     }));
-    result.sourceFailures += updates.filter(ok => !ok).length;
+    result.sourceFailures += updates.filter(update => !update.statusUpdated).length;
+    result.sourceResults = checks.map((check, index) => {
+      const update = updates[index];
+      const error = !check.ok ? check.error : (persistenceError || update.error || '');
+      return {
+        name: check.source.name,
+        url: check.source.url,
+        status: check.ok && !persistenceError && update.statusUpdated ? 'success' : 'failed',
+        postsRead: check.graphPosts.length,
+        activityCandidates: check.rows.length,
+        error: String(error || '').slice(0, 300)
+      };
+    });
     result.durationMs = Date.now() - startedAt;
     result.status = result.sourceFailures ? (result.sourcesChecked > result.sourceFailures ? 'partial' : 'failed') : 'success';
     return res.status(200).json(result);

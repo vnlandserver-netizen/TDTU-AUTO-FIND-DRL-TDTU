@@ -137,18 +137,43 @@ async function verifyDeployment() {
 
   const adminToken = String(process.env.TDTU_HUB_ADMIN_TOKEN || '').trim();
   if (adminToken) {
+    const sessionUrl = new URL('/api/admin/session', base);
+    const login = await requestJson(sessionUrl, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Origin: base },
+      body: JSON.stringify({ token: adminToken })
+    }, 12000);
+    if (!login.response.ok || !login.body?.ok || !login.body.authenticated) {
+      throw new Error(`/api/admin/session không cấp được phiên (HTTP ${login.response.status}). Kiểm tra TDTU_HUB_ADMIN_TOKEN trên Vercel.`);
+    }
+    const setCookie = login.response.headers.get('set-cookie') || '';
+    const cookie = setCookie.split(';')[0];
+    if (!cookie.startsWith('tdtu_admin_session=')) throw new Error('Admin session endpoint không trả cookie phiên hợp lệ.');
+    if (!/HttpOnly/i.test(setCookie) || !/Secure/i.test(setCookie) || !/SameSite=Strict/i.test(setCookie)) {
+      throw new Error('Admin session cookie thiếu thuộc tính HttpOnly, Secure hoặc SameSite=Strict.');
+    }
+    console.log('PASS Vercel endpoint: /api/admin/session (HttpOnly session cookie)');
+
     const sourcesUrl = new URL('/api/social/sources', base);
-    const sources = await requestJson(sourcesUrl, { headers: { 'X-TDTU-ADMIN-TOKEN': adminToken, Accept: 'application/json' } }, 12000);
+    const sources = await requestJson(sourcesUrl, { headers: { Cookie: cookie, Accept: 'application/json' } }, 12000);
     if (!sources.response.ok || !sources.body?.ok || !Array.isArray(sources.body.sources)) {
-      throw new Error(`/api/social/sources chưa sẵn sàng (HTTP ${sources.response.status}). Kiểm tra TDTU_HUB_ADMIN_TOKEN và migration v1.5.0/v1.6.0 as applicable.`);
+      throw new Error(`/api/social/sources chưa sẵn sàng (HTTP ${sources.response.status}). Kiểm tra Supabase và phiên quản trị.`);
     }
-    console.log(`PASS Vercel endpoint: protected /api/social/sources (${sources.body.sources.length} sources)`);
+    console.log(`PASS Vercel endpoint: session-protected /api/social/sources (${sources.body.sources.length} sources)`);
     const intelligenceUrl = new URL('/api/social/intelligence', base);
-    const intelligence = await requestJson(intelligenceUrl, { headers: { 'X-TDTU-ADMIN-TOKEN': adminToken, Accept: 'application/json' } }, 12000);
+    const intelligence = await requestJson(intelligenceUrl, { headers: { Cookie: cookie, Accept: 'application/json' } }, 12000);
     if (!intelligence.response.ok || !intelligence.body?.ok || !Array.isArray(intelligence.body.analyses)) {
-      throw new Error(`/api/social/intelligence chưa sẵn sàng (HTTP ${intelligence.response.status}). Kiểm tra migration v1.6.0 và các migration nâng cấp.`);
+      throw new Error(`/api/social/intelligence chưa sẵn sàng (HTTP ${intelligence.response.status}). Kiểm tra các migration Activity Intelligence.`);
     }
-    console.log(`PASS Vercel endpoint: protected /api/social/intelligence (${intelligence.body.analyses.length} analyses)`);
+    console.log(`PASS Vercel endpoint: session-protected /api/social/intelligence (${intelligence.body.analyses.length} analyses)`);
+    const logout = await requestJson(sessionUrl, {
+      method: 'DELETE',
+      headers: { Cookie: cookie, Origin: base, Accept: 'application/json' }
+    }, 12000);
+    if (!logout.response.ok || !logout.body?.ok || !/Max-Age=0/i.test(logout.response.headers.get('set-cookie') || '')) {
+      throw new Error('Admin session logout endpoint chưa hoạt động.');
+    }
+    console.log('PASS Vercel endpoint: admin session logout');
   } else {
     console.log('SKIP social source admin/intelligence: chưa đặt TDTU_HUB_ADMIN_TOKEN trong .env.');
   }
